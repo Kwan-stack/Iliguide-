@@ -167,7 +167,7 @@ export function VisitorPages(props: Props) {
       <p>{props.page === 'Tickets' ? 'A ticket is available after your reservation is confirmed.' : props.reviewOnly ? 'Choose a completed visit to review your experience.' : 'Review reservations made with your visitor account.'}</p>
     </div></div>
     <p className="config-note">Reservations and tickets here do not grant admission at the destination.</p>
-    {displayBooking && <BookingRecord booking={displayBooking} token={props.guestAccessToken} onTicket={props.onTicket} onConfirmation={props.onConfirmation} onBrowseAlternatives={props.onBrowseAlternatives} showTicketAction={props.page !== 'Tickets' && props.ticket?.booking.booking_id !== displayBooking.booking_id} showCompletedStatus={props.page !== 'Tickets'}
+    {displayBooking && <BookingRecord booking={displayBooking} token={props.guestAccessToken} onTicket={props.onTicket} onConfirmation={props.onConfirmation} onBrowseAlternatives={props.onBrowseAlternatives} showTicketAction={props.page !== 'Tickets'} showCompletedStatus={props.page !== 'Tickets'}
       cancellationReason={cancellationReasons[displayBooking.booking_id] ?? ''}
       setCancellationReason={(value) => setReasonForBooking(displayBooking.booking_id, value)}
       onCancel={() => void requestCancel(displayBooking, props.guestAccessToken)} cancelBusy={actionBusy}/>}
@@ -192,7 +192,7 @@ export function VisitorPages(props: Props) {
         {item.booking_status === 'completed' && props.profile?.role === 'visitor' && props.profile.account_status === 'active' && <button className="btn btn-outline" onClick={() => setReviewBooking({ booking: item, review })}>{review ? 'View my review' : 'Write a review'}</button>}
       </div><button className="btn btn-outline booking-record-details" aria-expanded={expandedBooking === item.booking_id} onClick={() => setExpandedBooking(expandedBooking === item.booking_id ? '' : item.booking_id)}>{expandedBooking === item.booking_id ? 'Hide details' : 'View details'}</button>
       <div className="booking-record-statuses"><span className={`status-tag ${adminCancelled || item.booking_status === 'cancelled' ? 'status-tag-danger' : item.booking_status === 'confirmed' || item.booking_status === 'completed' ? 'paid' : ''}`}>{adminCancelled ? 'Cancelled by Tourism Office' : visitorBookingStatus(item)}</span>{review && <span className={`review-status-tag review-status-${review.review_status}`}>{review.review_status === 'pending' ? 'Review pending' : review.review_status}</span>}</div></div>
-      {expandedBooking === item.booking_id && <div className="booking-record-expanded"><BookingRecord booking={item} token="" onTicket={props.onTicket} onConfirmation={props.onConfirmation} onBrowseAlternatives={props.onBrowseAlternatives} showTicketAction={props.page !== 'Tickets' && props.ticket?.booking.booking_id !== item.booking_id} showCompletedStatus={props.page !== 'Tickets'}
+      {expandedBooking === item.booking_id && <div className="booking-record-expanded"><BookingRecord booking={item} token="" onTicket={props.onTicket} onConfirmation={props.onConfirmation} onBrowseAlternatives={props.onBrowseAlternatives} showTicketAction={props.page !== 'Tickets'} showCompletedStatus={props.page !== 'Tickets'}
         cancellationReason={cancellationReasons[item.booking_id] ?? ''}
         setCancellationReason={(value) => setReasonForBooking(item.booking_id, value)}
         onCancel={() => void requestCancel(item, '')} cancelBusy={actionBusy}/></div>}</article>; })}
