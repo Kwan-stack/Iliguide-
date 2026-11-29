@@ -164,7 +164,7 @@ export function VisitorPages(props: Props) {
   return <section className="dashboard-page section-wrap">
     <div className="dash-header"><div><span className="eyebrow"><span className="eyebrow-line"/> VISITOR ACCOUNT</span>
       <h1>{props.page === 'Tickets' ? <>Your <em>ticket.</em></> : props.reviewOnly ? <>Rate &amp; <em>give feedback.</em></> : <>Your plans, <em>all here.</em></>}</h1>
-      <p>{props.page === 'Tickets' ? 'A ticket is available after your reservation is confirmed.' : props.reviewOnly ? 'Choose a completed visit to review your experience.' : 'Review reservations made with your visitor account.'}</p>
+      <p>{props.page === 'Tickets' ? 'Choose an available booking below to view its QR ticket.' : props.reviewOnly ? 'Choose a completed visit to review your experience.' : 'Review reservations made with your visitor account.'}</p>
     </div></div>
     <p className="config-note">Reservations and tickets here do not grant admission at the destination.</p>
     {displayBooking && <BookingRecord booking={displayBooking} token={props.guestAccessToken} onTicket={props.onTicket} onConfirmation={props.onConfirmation} onBrowseAlternatives={props.onBrowseAlternatives} showTicketAction={props.page !== 'Tickets'} showCompletedStatus={props.page !== 'Tickets'}
@@ -189,6 +189,7 @@ export function VisitorPages(props: Props) {
       <div className="booking-record-actions"><div className="booking-record-buttons">
         {adminCancelled && <button className="btn btn-outline" onClick={props.onBrowseAlternatives}><Compass size={15}/> Alternative slots</button>}
         {!adminCancelled && item.manual_payment_id && item.manual_payment_status !== 'paid' && item.booking_status !== 'cancelled' && <button className="btn btn-outline" onClick={() => props.onPayment(item.booking_reference)}>{item.manual_payment_status === 'pending_verification' ? 'Payment status' : 'Complete payment'}</button>}
+        {props.page === 'Tickets' && !adminCancelled && canIssueVisitorTicket(item) && props.ticket?.booking.booking_id !== item.booking_id && <button className="btn btn-primary" onClick={() => props.onTicket(item, '')}><TicketIcon size={15}/> View QR ticket</button>}
         {item.booking_status === 'completed' && props.profile?.role === 'visitor' && props.profile.account_status === 'active' && <button className="btn btn-outline" onClick={() => setReviewBooking({ booking: item, review })}>{review ? 'View my review' : 'Write a review'}</button>}
       </div><button className="btn btn-outline booking-record-details" aria-expanded={expandedBooking === item.booking_id} onClick={() => setExpandedBooking(expandedBooking === item.booking_id ? '' : item.booking_id)}>{expandedBooking === item.booking_id ? 'Hide details' : 'View details'}</button>
       <div className="booking-record-statuses"><span className={`status-tag ${adminCancelled || item.booking_status === 'cancelled' ? 'status-tag-danger' : item.booking_status === 'confirmed' || item.booking_status === 'completed' ? 'paid' : ''}`}>{adminCancelled ? 'Cancelled by Tourism Office' : visitorBookingStatus(item)}</span>{review && <span className={`review-status-tag review-status-${review.review_status}`}>{review.review_status === 'pending' ? 'Review pending' : review.review_status}</span>}</div></div>
@@ -295,7 +296,7 @@ function TicketView({ booking, ticket, userId, configured, notify, onConfirmatio
   const isTicketUnavailable = isCancelled || (attendanceLoaded && attendance?.booking_status !== 'confirmed');
   const isExitOnly = Boolean(attendance?.active_count && attendance.entered_count >= attendance.visitor_count);
   const download = () => {
-    const svg = document.querySelector('.ticket-qr svg');
+    const svg = document.querySelector('.ticket-qr-code');
     if (!svg) return;
     const qrUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' }));
     const qrImage = new Image();
@@ -402,7 +403,7 @@ function TicketView({ booking, ticket, userId, configured, notify, onConfirmatio
     <div className="ticket-data"><span>BOOKING REFERENCE<b>{booking.booking_reference}</b></span><span>VISITOR NAME<b>{ticket.booking.visitor_name}</b></span>
       <span>VISITOR COUNT<b>{ticket.booking.visitor_count}</b></span><span>VISIT DATE<b>{dateLabel(ticket.booking.slot_date)}</b></span>
       <span>{booking.payment_status === 'not_required' ? 'ESTIMATED FEE' : 'ADMISSION'}<b>{money(ticket.booking.total_amount)}</b></span></div></div>
-    <div className="ticket-qr">{!attendanceLoaded ? <p role="status">Verifying ticket status…</p> : <><QRCodeSVG value={ticket.token} size={256} level="H" includeMargin aria-label="Secure Iliguide entry ticket QR code"/>
+    <div className="ticket-qr">{!attendanceLoaded ? <p role="status">Verifying ticket status…</p> : <><QRCodeSVG className="ticket-qr-code" value={ticket.token} size={256} level="H" includeMargin aria-label="Secure Iliguide entry ticket QR code"/>
       <small>{isExitOnly ? 'This ticket is valid for check-out only.' : 'This private QR code contains an opaque signed ticket token, not visitor contact information.'}</small>
       <button className="btn btn-outline" onClick={download}><ArrowDownToLine size={15}/> Export booking</button></>}</div></article>;
 }
