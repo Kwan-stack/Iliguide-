@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useContext, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Activity, AlertTriangle, ArrowDownToLine, ArrowLeft, ArrowRight, BadgeCheck, BookOpen, Building2, CalendarClock, CalendarDays, Camera, ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, FileText, History, Image as ImageIcon, ImagePlus, KeyRound, LayoutDashboard, MapPin, MapPinned, Megaphone, MessageSquareText, Pencil, Plus, Printer, RefreshCw, ScanLine, ShieldCheck, Ticket as TicketIcon, Users, UserRound, X, type LucideIcon } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
@@ -8,24 +8,28 @@ import { bookingContactError } from '../lib/bookingValidation';
 import { applyOperatingHoursTemplate } from '../lib/operatingHours';
 import { paymentStatusLabel } from '../lib/paymentStatus';
 import { useSilentLoad } from '../lib/useSilentLoad';
+import { formatWeakNetworkError, withNetworkTimeout } from '../lib/networkSafety';
 import { VisitorInformationForm } from './VisitorInformationForm';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { OfficeMobileNavigation, OfficeNotificationCounts } from './StaffWorkspaceShell';
 import { TimePicker } from './TimePicker';
-import DestinationMap from './DestinationMap';
-import DestinationLocator from './DestinationLocator';
+import { PageSkeleton } from './LoadingSkeleton';
 import type { GatekeeperPage } from '../lib/gatekeeperRoutes';
 import './DutyRoster.css';
 import './CancellationReview.css';
 import type { ManualPaymentSettings } from './VisitorBookingFlow';
-import { DutyDetailsPage, DutyRosterPage } from './DutyRosterCalendar';
 import { capacityStatus, formatCapacityPercent } from '../lib/capacity';
 import { useLiveCapacity } from '../lib/useLiveCapacity';
-import { FeedbackManagementPage } from './ReviewPages';
-import { DestinationAnnouncementsPage } from './DestinationAnnouncements';
-import { ActivityAuditPage } from './ActivityAuditPage';
 import { AdminCancelBookingModal, type AdminCancelTarget } from './AdminCancelBookingModal';
 import { ADMIN_CANCELLATION_CATEGORIES, canAdminCancelBooking, formatCancellationDetail, isAdminCancelledBooking, isScanWithinCooldown, type AdminCancellationCategory } from '../lib/adminCancellation';
+
+const DestinationMap = lazy(() => import('./DestinationMap'));
+const DestinationLocator = lazy(() => import('./DestinationLocator'));
+const DutyDetailsPage = lazy(() => import('./DutyRosterCalendar').then((module) => ({ default: module.DutyDetailsPage })));
+const DutyRosterPage = lazy(() => import('./DutyRosterCalendar').then((module) => ({ default: module.DutyRosterPage })));
+const FeedbackManagementPage = lazy(() => import('./ReviewPages').then((module) => ({ default: module.FeedbackManagementPage })));
+const DestinationAnnouncementsPage = lazy(() => import('./DestinationAnnouncements').then((module) => ({ default: module.DestinationAnnouncementsPage })));
+const ActivityAuditPage = lazy(() => import('./ActivityAuditPage').then((module) => ({ default: module.ActivityAuditPage })));
 
 type Role = Profile['role'];
 type Page = GatekeeperPage | 'Activity' | 'Slots and closures' | 'Schedule & Operations' | 'Staff and accounts' | 'Sites and staff' | 'Duty roster' | 'Payment verification' | 'Payment settings' | 'Feedback & Reviews' | 'Destination updates';
@@ -63,7 +67,7 @@ export function StaffPages(props: Props) {
     if (props.page === 'Duty details') content = <DutyDetailsPage {...props}/>;
     if (props.page === 'Reports') content = <ReportsPage {...props}/>;
     if (props.page === 'Payment verification') content = <ManualPaymentVerificationPage {...props}/>;
-    return <StaffConsole {...props}><GatekeeperDutyGate {...props} content={<Fragment key={staffScopeKey}>{content}</Fragment>}/></StaffConsole>;
+    return <StaffConsole {...props}><GatekeeperDutyGate {...props} content={<Suspense fallback={<PageSkeleton label="Loading gatekeeper tool…"/>}><Fragment key={staffScopeKey}>{content}</Fragment></Suspense>}/></StaffConsole>;
   }
   let content: ReactNode = <OverviewPage {...props}/>;
   if (props.page === 'Scan and exit' || props.page === 'Walk-in registration') content = <AccessNotice/>;
@@ -81,7 +85,7 @@ export function StaffPages(props: Props) {
   else if (props.page === 'Capacity map') content = <CapacityMapPage {...props}/>;
   else if (props.page === 'Visitor Logbook') content = props.role === 'site_admin' || props.role === 'tourism_office' ? <VisitorLogbookPage {...props}/> : <AccessNotice/>;
   else if (props.page === 'Activity') content = props.role === 'tourism_office' ? <ActivityAuditPage sites={props.sites}/> : <AccessNotice/>;
-  return <StaffConsole {...props}><Fragment key={staffScopeKey}>{content}</Fragment></StaffConsole>;
+  return <StaffConsole {...props}><Suspense fallback={<PageSkeleton label="Loading admin module…"/>}><Fragment key={staffScopeKey}>{content}</Fragment></Suspense></StaffConsole>;
 }
 
 function StaffConsole(props: Props & { children: ReactNode }) {
@@ -218,7 +222,7 @@ function OverviewPage(props: Props) {
         const monthStartAt = new Date(`${monthStart}T00:00:00+08:00`).toISOString();
         const monthEndAt = new Date(Date.parse(`${monthDate}-${String(monthEnd).padStart(2, '0')}T00:00:00+08:00`) + 86400000).toISOString();
         const [daily, total, reservations, attendance] = await Promise.all([
-          db().from('site_visit_daily_metrics').select('*').eq('site_id', site.id).eq('report_date', today).maybeSingle(),
+          db().from('site_visit_daily_metrics').select('booking_count,expected_visitor_count,checked_in_visitor_count,pending_booking_count,confirmed_booking_count,cancelled_booking_count').eq('site_id', site.id).eq('report_date', today).maybeSingle(),
           db().from('bookings').select('id', { count: 'exact', head: true }).eq('site_id', site.id).neq('booking_status', 'expired'),
           db().from('bookings').select('id,booking_reference,visitor_name,visitor_count,booking_status,site_slots!inner(slot_date,starts_at)')
             .eq('site_id', site.id).gte('site_slots.slot_date', today).lte('site_slots.slot_date', horizon)
@@ -623,8 +627,8 @@ function DemoPaymentMethodSettings({ method, settings, change }: {
     <div className="demo-method-fields"><label>Account name<input required minLength={3} maxLength={120} pattern=".*[Dd][Ee][Mm][Oo].*" title="Use a fictional name containing ‘Demo’." value={settings[nameKey]} onChange={(event) => change(nameKey, event.target.value)}/></label>
       <label>Account identifier<input required minLength={14} maxLength={60} pattern={`DEMO-${method.toUpperCase()}-[A-Za-z0-9-]{3,40}`} title={`Use a fictional identifier beginning DEMO-${method.toUpperCase()}-.`} value={accountId} onChange={(event) => change(idKey, event.target.value)}/></label>
     </div>
-    {settings[enabledKey] && <div className="demo-qr-preview"><div><strong>DEMO QR — NOT PAYABLE</strong><small>Simulation details only. No payment address or live link.</small></div>
-      {showQr ? <QRCodeSVG value={qrPayload} size={132} level="M" title={`${label} demo QR code, not payable`} includeMargin/> : <span className="demo-qr-placeholder">QR preview hidden</span>}
+    {settings[enabledKey] && <div className="demo-qr-preview qr-white-surface"><div><strong>DEMO QR — NOT PAYABLE</strong><small>Simulation details only. No payment address or live link.</small></div>
+      {showQr ? <QRCodeSVG value={qrPayload} size={132} level="M" bgColor="#FFFFFF" fgColor="#123047" title={`${label} demo QR code, not payable`} includeMargin/> : <span className="demo-qr-placeholder">QR preview hidden</span>}
       <button type="button" className="btn btn-outline" aria-expanded={showQr} onClick={() => setShowQr((value) => !value)}>{showQr ? 'Hide QR preview' : 'Generate Demo QR Code'}</button>
     </div>}
   </fieldset>;
@@ -692,7 +696,7 @@ function ManualPaymentVerificationPage(props: Props) {
       <dl><div><dt>Mode</dt><dd>DEMO · No funds transferred</dd></div><div><dt>Application</dt><dd>{row.payment_application?.toUpperCase()} · Demo</dd></div><div><dt>Simulated amount</dt><dd>{money(Number(row.amount))}</dd></div><div><dt>Demo transaction reference</dt><dd>{row.transaction_reference}</dd></div><div><dt>Submitted</dt><dd>{new Date(row.proof_submitted_at).toLocaleString()}</dd></div></dl>
       {row.proof_url && <div className="manual-payment-proof-preview">
         <button type="button" className="btn btn-outline" aria-expanded={proofExpanded} onClick={() => setProofPreviews((current) => ({ ...current, [row.id]: !current[row.id] }))}>{proofExpanded ? `Hide ${isImageProof ? 'image' : 'PDF'}` : `View ${isImageProof ? 'image' : 'PDF'}`} {isImageProof ? <ImageIcon size={15}/> : <FileText size={15}/>}</button>
-        {proofExpanded && (isImageProof ? <img className="manual-payment-proof-image" src={row.proof_url} alt={`Payment proof for ${booking?.booking_reference}`}/> : <iframe className="manual-payment-proof-pdf" src={row.proof_url} title={`Payment proof for ${booking?.booking_reference}`}/>)}
+        {proofExpanded && (isImageProof ? <img className="manual-payment-proof-image" src={row.proof_url} alt={`Payment proof for ${booking?.booking_reference}`} loading="lazy" decoding="async"/> : <iframe className="manual-payment-proof-pdf" src={row.proof_url} title={`Payment proof for ${booking?.booking_reference}`}/>)}
       </div>}
       <label>Rejection reason<textarea value={reasons[row.id] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [row.id]: event.target.value }))} maxLength={1000} rows={2}/></label>
       <div className="manual-payment-review-actions"><button className="btn btn-outline" disabled={Boolean(busy)} onClick={() => void review(row, false)}>{busy === row.id ? 'Saving…' : 'Reject proof'}</button><button className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void review(row, true)}>{busy === row.id ? 'Saving…' : 'Verify payment'} <Check size={15}/></button></div>
@@ -924,15 +928,19 @@ function ScannerPage(props: Props) {
     setScanBusy(true); setScanError(''); setResult(null);
     setTicketToken(''); setManualReference(manual.trim());
     try {
-      const { data, error } = await db().rpc('manual_scan_ticket', {
-        p_booking_reference: manual.trim(),
-        p_site_id: props.siteId,
-        p_device: { user_agent: navigator.userAgent.slice(0, 240), method: 'manual' },
-      });
+      const { data, error } = await withNetworkTimeout(
+        db().rpc('manual_scan_ticket', {
+          p_booking_reference: manual.trim(),
+          p_site_id: props.siteId,
+          p_device: { user_agent: navigator.userAgent.slice(0, 240), method: 'manual' },
+        }),
+        15_000,
+        'Booking lookup timed out on slow mobile data. Tap Look up booking to retry.',
+      );
       if (error) throw error;
       const row = (Array.isArray(data) ? data[0] : data) as ScanResult;
       await showResult(row);
-    } catch (error) { setScanError(error instanceof Error ? error.message : 'Could not look up this booking.'); }
+    } catch (error) { setScanError(formatWeakNetworkError(error, 'Could not look up this booking.')); }
     finally { manualLockRef.current = false; setScanBusy(false); }
   };
   const confirmAttendance = async (event: FormEvent) => {
@@ -961,25 +969,37 @@ function ScannerPage(props: Props) {
     try {
       let confirmed: ScanResult;
       if (overdueCheckout) {
-        const { data, error } = await db().rpc('reconcile_overdue_checkout', {
-          p_booking_reference: manualReference, p_site_id: props.siteId, p_visitor_count: count,
-          p_idempotency_key: pendingEventKey, p_reason: reconciliationReason.trim(),
-          p_visitor_ids: participants.length ? selectedVisitorIds : [],
-          p_device: { user_agent: navigator.userAgent.slice(0, 240), method: 'manual' },
-        });
+        const { data, error } = await withNetworkTimeout(
+          db().rpc('reconcile_overdue_checkout', {
+            p_booking_reference: manualReference, p_site_id: props.siteId, p_visitor_count: count,
+            p_idempotency_key: pendingEventKey, p_reason: reconciliationReason.trim(),
+            p_visitor_ids: participants.length ? selectedVisitorIds : [],
+            p_device: { user_agent: navigator.userAgent.slice(0, 240), method: 'manual' },
+          }),
+          15_000,
+          'Attendance check-out timed out on slow data. Tap again to retry safely.',
+        );
         if (error) throw error;
         confirmed = (Array.isArray(data) ? data[0] : data) as ScanResult;
-      } else if (ticketToken) confirmed = (await invokeFunction<{ result: ScanResult }>('scan-ticket', {
-        token: ticketToken, site_id: props.siteId, action, visitor_count: count,
-        visitor_ids: participants.length ? selectedVisitorIds : [], idempotency_key: pendingEventKey,
-      })).result;
+      } else if (ticketToken) confirmed = (await withNetworkTimeout(
+        invokeFunction<{ result: ScanResult }>('scan-ticket', {
+          token: ticketToken, site_id: props.siteId, action, visitor_count: count,
+          visitor_ids: participants.length ? selectedVisitorIds : [], idempotency_key: pendingEventKey,
+        }),
+        15_000,
+        'Ticket check-in timed out on slow data. Tap Confirm again to retry safely.',
+      )).result;
       else {
-        const { data, error } = await db().rpc('confirm_manual_attendance', {
-          p_booking_reference: manualReference, p_site_id: props.siteId, p_action: action,
-          p_visitor_count: count, p_idempotency_key: pendingEventKey,
-          p_visitor_ids: participants.length ? selectedVisitorIds : [],
-          p_device: { user_agent: navigator.userAgent.slice(0, 240), method: 'manual' },
-        });
+        const { data, error } = await withNetworkTimeout(
+          db().rpc('confirm_manual_attendance', {
+            p_booking_reference: manualReference, p_site_id: props.siteId, p_action: action,
+            p_visitor_count: count, p_idempotency_key: pendingEventKey,
+            p_visitor_ids: participants.length ? selectedVisitorIds : [],
+            p_device: { user_agent: navigator.userAgent.slice(0, 240), method: 'manual' },
+          }),
+          15_000,
+          'Manual attendance confirmation timed out on slow data. Tap again to retry safely.',
+        );
         if (error) throw error;
         confirmed = (Array.isArray(data) ? data[0] : data) as ScanResult;
       }
@@ -996,7 +1016,7 @@ function ScannerPage(props: Props) {
         props.notify(`Check-out Successful · ${confirmed.booking_reference ?? manualReference} · ${site?.name ?? 'Destination'} · ${count} visitor${count === 1 ? '' : 's'}${at ? ` · ${attendanceDateTime(at)}` : ''}`);
         props.refresh();
       }
-    } catch (error) { setScanError(error instanceof Error ? error.message : 'Could not record attendance.'); }
+    } catch (error) { setScanError(formatWeakNetworkError(error, 'Could not record attendance.')); }
     finally { confirmLockRef.current = false; setScanBusy(false); }
   };
 
@@ -1722,7 +1742,7 @@ function SiteImagesManager(props: Props) {
   };
   return <div className="schedule-card"><div className="schedule-head"><span><small>DESTINATION MEDIA</small><h3>Photos {site ? '· ' + site.name : ''}</h3></span><ImagePlus size={18}/></div>
     {!site && <div className="empty-inline">Select an assigned destination to manage its photos.</div>}
-      {site && <><div className="image-manager-grid">{site.images.map((image) => <div className="managed-image" key={image.id}><img src={image.public_url} alt={image.alt_text || site.name}/><span>{image.alt_text || site.name}</span><button type="button" aria-label="Remove image" title={site.status === 'published' && site.images.length <= 1 ? 'Published destinations must keep at least one photo' : 'Remove image'} disabled={site.status === 'published' && site.images.length <= 1} onClick={() => void remove(image)}><X size={14}/></button></div>)}
+      {site && <><div className="image-manager-grid">{site.images.map((image) => <div className="managed-image" key={image.id}><img src={image.public_url} alt={image.alt_text || site.name} loading="lazy" decoding="async"/><span>{image.alt_text || site.name}</span><button type="button" aria-label="Remove image" title={site.status === 'published' && site.images.length <= 1 ? 'Published destinations must keep at least one photo' : 'Remove image'} disabled={site.status === 'published' && site.images.length <= 1} onClick={() => void remove(image)}><X size={14}/></button></div>)}
       {!site.images.length && <div className="empty-inline">No destination photos uploaded.</div>}</div>
       <div className="image-upload-row"><label>Photo description<input value={alt} onChange={(event) => setAlt(event.target.value)} maxLength={250} placeholder={site.name}/></label>
         <label className="btn btn-outline image-pick">{busy ? 'Uploading…' : atImageLimit ? 'Photo limit reached' : 'Add photo'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || atImageLimit} onChange={(event) => void upload(event)}/></label>
@@ -2505,18 +2525,22 @@ function WalkInPage(props: Props) {
     submitLockRef.current = true;
     props.setBusy(true);
     try {
-      const { data, error } = await db().rpc('register_walk_in_with_payment', {
-        p_site_id: site.id,
-        p_slot_id: slotId,
-        p_name: form.name.trim(),
-        p_adult_count: form.adults,
-        p_child_count: form.children,
-        p_pwd_count: form.pwd,
-        p_email: form.email.trim() || null,
-        p_phone: form.phone.trim() || null,
-        p_visitors: visitorInformationPayload(visitorRecords, site.slug),
-        p_payment_method: paymentMethod,
-      });
+      const { data, error } = await withNetworkTimeout(
+        db().rpc('register_walk_in_with_payment', {
+          p_site_id: site.id,
+          p_slot_id: slotId,
+          p_name: form.name.trim(),
+          p_adult_count: form.adults,
+          p_child_count: form.children,
+          p_pwd_count: form.pwd,
+          p_email: form.email.trim() || null,
+          p_phone: form.phone.trim() || null,
+          p_visitors: visitorInformationPayload(visitorRecords, site.slug),
+          p_payment_method: paymentMethod,
+        }),
+        18_000,
+        'Walk-in registration timed out on slow mobile data. Check the reservations list before retrying.',
+      );
       if (error) throw error;
       const row = (Array.isArray(data) ? data[0] : data) as { booking_id: string; booking_reference: string; guest_access_token: string };
       setReference(row.booking_reference);
@@ -2533,10 +2557,14 @@ function WalkInPage(props: Props) {
         event: 'confirmed',
       }).catch(() => props.notify('Walk-in recorded, but the confirmation email could not be sent.'));
       try {
-        const result = await invokeFunction<{ token: string }>('ticket', {
-          booking_reference: row.booking_reference,
-          guest_access_token: row.guest_access_token || null,
-        });
+        const result = await withNetworkTimeout(
+          invokeFunction<{ token: string }>('ticket', {
+            booking_reference: row.booking_reference,
+            guest_access_token: row.guest_access_token || null,
+          }),
+          12_000,
+          'Ticket generation timed out on slow data.',
+        );
         setTicketToken(result.token);
       } catch {
         setTicketError('Walk-in recorded; ticket could not be generated. Use the booking reference.');
@@ -2548,7 +2576,7 @@ function WalkInPage(props: Props) {
       } catch {
         props.notify('Walk-in recorded, but today’s slots could not refresh.');
       }
-    } catch (error) { props.notify(error instanceof Error ? error.message : 'Could not register this walk-in.'); }
+    } catch (error) { props.notify(formatWeakNetworkError(error, 'Could not register this walk-in.')); }
     finally { submitLockRef.current = false; props.setBusy(false); }
   };
   const slotOptions = slotsLoading ? [] : slots;
@@ -2569,7 +2597,7 @@ function WalkInPage(props: Props) {
       <button className="btn btn-primary btn-wide" disabled={!walkInReady} aria-busy={props.busy}>{props.busy ? 'Recording walk-in…' : 'Record walk-in'} <Check size={16}/></button>
       <p className="secure-note"><ShieldCheck size={14}/> Visitor, payment method, and payment status save with the walk-in.</p>
     </form><article className="qr-preview"><span className="eyebrow"><span className="eyebrow-line"/> WALK-IN TICKET</span>
-      {ticketToken ? <><h3>{reference}</h3><div className="ticket-qr"><QRCodeSVG value={ticketToken} size={190} level="H" includeMargin/><small>Present this QR code at the entry point for validation.</small></div>
+      {ticketToken ? <><h3>{reference}</h3><div className="ticket-qr qr-white-surface"><QRCodeSVG value={ticketToken} size={190} level="H" bgColor="#FFFFFF" fgColor="#123047" includeMargin/><small>Present this QR code at the entry point for validation.</small></div>
         <button className="link-btn" onClick={() => { void navigator.clipboard.writeText(reference); props.notify('Booking reference copied.'); }}>Copy booking reference</button></>
         : ticketError ? <div className="empty-card compact-empty"><TicketIcon size={28}/><h3>{reference}</h3><p>{ticketError}</p><button className="link-btn" onClick={() => { void navigator.clipboard.writeText(reference); props.notify('Booking reference copied.'); }}>Copy booking reference</button></div>
           : <div className="empty-card compact-empty"><TicketIcon size={28}/><h3>Ticket appears after registration</h3><p>Only a walk-in successfully recorded by the database receives a ticket.</p></div>}

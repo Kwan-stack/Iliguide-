@@ -2,8 +2,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { DisplayPreferencesProvider } from './components/DisplayPreferencesContext';
 import './styles.css';
 import './marketplace-layout.css';
+import './display-preferences.css';
 
 type ErrorBoundaryState = { hasError: boolean };
 
@@ -40,9 +42,11 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <App />
-      </BrowserRouter>
+      <DisplayPreferencesProvider>
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <App />
+        </BrowserRouter>
+      </DisplayPreferencesProvider>
     </ErrorBoundary>
   </React.StrictMode>,
 );

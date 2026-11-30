@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { db, dateLabel, lookupBooking, money, type Booking } from '../lib/iliguide';
 import { isFreeRegistration, paymentStatusLabel } from '../lib/paymentStatus';
 import { validatePaymentProofPhoto } from '../lib/paymentProof';
+import { formatWeakNetworkError, withNetworkTimeout } from '../lib/networkSafety';
 import type { ManualPaymentSettings } from './VisitorBookingFlow';
 import './VisitorPayment.css';
 
@@ -102,13 +103,17 @@ export function VisitorManualPaymentPage({ reference, notify, onBack, onConfirme
     actionLockRef.current = true;
     setBusy(true);
     try {
-      const { data, error } = await db().rpc('simulate_manual_payment', { p_booking_id: booking.booking_id });
+      const { data, error } = await withNetworkTimeout(
+        db().rpc('simulate_manual_payment', { p_booking_id: booking.booking_id }),
+        15_000,
+        'Generating the demo transaction timed out on slow mobile data. Tap to retry.',
+      );
       if (error) throw error;
       const reference = String(data);
       if (payment.payment_status === 'rejected') setResubmitReady(true);
       setTransactionReference(reference); setFile(null);
       notify('Demo transaction created. Choose a JPG or PNG photo, then submit for staff review.');
-    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not simulate demo payment.'); }
+    } catch (cause) { notify(formatWeakNetworkError(cause, 'Could not simulate demo payment.')); }
     finally { actionLockRef.current = false; setBusy(false); }
   };
   const submitProof = async (event: FormEvent<HTMLFormElement>) => {
@@ -121,16 +126,24 @@ export function VisitorManualPaymentPage({ reference, notify, onBack, onConfirme
       const photo = await validatePaymentProofPhoto(file);
       const extension = photo.type === 'image/jpeg' ? 'jpg' : 'png';
       const path = `${booking.booking_id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await db().storage.from('manual-payment-proofs').upload(path, photo, { contentType: photo.type, upsert: false });
+      const { error: uploadError } = await withNetworkTimeout(
+        db().storage.from('manual-payment-proofs').upload(path, photo, { contentType: photo.type, upsert: false }),
+        25_000,
+        'Uploading payment proof timed out on slow mobile data. Tap Submit to retry.',
+      );
       if (uploadError) throw uploadError;
-      const { error: submitError } = await db().rpc('submit_manual_payment_proof', {
-        p_booking_id: booking.booking_id, p_payment_application: payment.payment_application,
-        p_transaction_reference: transactionReference.trim(), p_proof_storage_path: path,
-      });
+      const { error: submitError } = await withNetworkTimeout(
+        db().rpc('submit_manual_payment_proof', {
+          p_booking_id: booking.booking_id, p_payment_application: payment.payment_application,
+          p_transaction_reference: transactionReference.trim(), p_proof_storage_path: path,
+        }),
+        15_000,
+        'Submitting payment proof timed out on slow mobile data. Tap Submit to retry.',
+      );
       if (submitError) { await db().storage.from('manual-payment-proofs').remove([path]); throw submitError; }
       notify('Proof submitted. Gatekeeper review is pending.');
       setFile(null); setTransactionReference(''); await refresh();
-    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Could not submit payment proof. Try again.'); }
+    } catch (cause) { notify(formatWeakNetworkError(cause, 'Could not submit payment proof. Try again.')); }
     finally { actionLockRef.current = false; setBusy(false); }
   };
   if (error) return <section className="visitor-payment-page section-wrap"><div className="empty-card" role="alert"><h2>Payment details unavailable</h2><p>{error}</p><button className="btn btn-outline" onClick={() => void refresh()}>Retry</button></div></section>;
@@ -146,7 +159,7 @@ export function VisitorManualPaymentPage({ reference, notify, onBack, onConfirme
       {payment.payment_status === 'rejected' && <div className="visitor-payment-status rejected"><X size={20}/><span><b>Proof rejected</b><small>{payment.rejection_reason || 'The Gatekeeper could not verify this payment.'}</small></span></div>}
       {payment.payment_status === 'pending' && !expired && <><div className="visitor-payment-countdown"><Clock3 size={23}/><span>Time remaining<b>{String(Math.floor(remaining / 60)).padStart(2, '0')}:{String(remaining % 60).padStart(2, '0')}</b></span></div>
         <div className="visitor-payment-account"><h2>{app} · Demo payment</h2><p><b>DEMO PAYMENT — NO REAL MONEY WILL BE TRANSFERRED.</b> Never send funds. This internal simulation does not connect to GCash or Maya.</p><dl><div><dt>Booking reference</dt><dd>{booking.booking_reference}</dd></div><div><dt>Destination</dt><dd>{booking.site_name}</dd></div><div><dt>Visit date</dt><dd>{dateLabel(booking.slot_date)}</dd></div><div><dt>Visitors</dt><dd>{booking.visitor_count} · {booking.adult_count} adults, {booking.child_count} children</dd></div><div><dt>Demo account</dt><dd>{payment.payment_application === 'gcash' ? settings?.gcash_account_name : settings?.maya_account_name}</dd></div><div><dt>Demo account identifier</dt><dd>{payment.payment_application === 'gcash' ? settings?.gcash_account_identifier : settings?.maya_account_identifier}</dd></div>{fees && <><div><dt>Adults · {money(fees.adult_fee)} each</dt><dd>{money(fees.adult_fee * booking.adult_count)}</dd></div><div><dt>Children · {money(fees.child_fee)} each</dt><dd>{money(fees.child_fee * booking.child_count)}</dd></div>{booking.pwd_count > 0 && <div><dt>PWD discount · {fees.pwd_discount_percent}%</dt><dd>Applied to total</dd></div>}</>}<div><dt>Amount due · demo</dt><dd>{money(Number(booking.total_amount))}</dd></div></dl>
-          <div className="visitor-demo-qr visitor-payment-demo-qr"><QRCodeSVG value={`DEMO_ILLIGUIDE_PAYMENT\nPayment Method: ${app} Demo\nAccount ID: ${payment.payment_application === 'gcash' ? settings?.gcash_account_identifier ?? 'DEMO-GCASH-001' : settings?.maya_account_identifier ?? 'DEMO-MAYA-001'}\nMode: SIMULATION_ONLY`} size={136} level="M" title={`${app} demo QR code, not payable`} includeMargin/><strong>DEMO QR — NOT PAYABLE</strong><small>Simulation details only. Do not scan to send money.</small></div>
+          <div className="visitor-demo-qr visitor-payment-demo-qr qr-white-surface"><QRCodeSVG value={`DEMO_ILLIGUIDE_PAYMENT\nPayment Method: ${app} Demo\nAccount ID: ${payment.payment_application === 'gcash' ? settings?.gcash_account_identifier ?? 'DEMO-GCASH-001' : settings?.maya_account_identifier ?? 'DEMO-MAYA-001'}\nMode: SIMULATION_ONLY`} size={136} level="M" bgColor="#FFFFFF" fgColor="#123047" title={`${app} demo QR code, not payable`} includeMargin/><strong>DEMO QR — NOT PAYABLE</strong><small>Simulation details only. Do not scan to send money.</small></div>
           {!transactionReference && <button className="btn btn-primary" disabled={busy || remaining === 0} onClick={() => void simulatePayment()}>{busy ? 'Creating…' : 'Generate demo transaction'} <ArrowRight size={15}/></button>}
           {transactionReference && <p>Demo transaction reference: <b>{transactionReference}</b></p>}
           <small className="visitor-demo-explainer">This creates a demo reference for review. It does not open GCash or Maya, and never transfers money.</small>
@@ -157,7 +170,7 @@ export function VisitorManualPaymentPage({ reference, notify, onBack, onConfirme
           <button className="btn btn-primary" disabled={busy || photoValidating || remaining === 0 || !file}>{busy ? 'Submitting…' : 'Submit'} <ArrowRight size={15}/></button>
         </form></>}
       {payment.payment_status === 'rejected' && !expired && <form className="visitor-proof-form" onSubmit={(event) => void submitProof(event)}><h2>Resubmit demo proof</h2><p>Generate a new demo transaction before resubmitting.</p><button type="button" className="btn btn-outline" disabled={busy || remaining === 0 || resubmitReady} onClick={() => void simulatePayment()}>{resubmitReady ? 'New demo reference ready' : 'Generate demo transaction'}</button>{transactionReference && <><label>Demo transaction reference <span className="visitor-required-mark" aria-hidden="true">*</span><input value={transactionReference} readOnly required/></label><ProofPhotoField file={file} onChange={setFile} onValidatingChange={setPhotoValidating} disabled={busy} notify={notify} helpId="visitor-demo-proof-help-retry"/><button className="btn btn-primary" disabled={busy || photoValidating || remaining === 0 || !file}>{busy ? 'Submitting…' : 'Submit'}</button></>}</form>}
-      {!file && storedProofUrl && <div className="visitor-proof-stored"><b>Submitted payment photo</b><img src={storedProofUrl} alt={`Submitted payment photo for booking ${booking.booking_reference}`}/><a href={storedProofUrl} target="_blank" rel="noreferrer">Open photo</a></div>}
+      {!file && storedProofUrl && <div className="visitor-proof-stored"><b>Submitted payment photo</b><img src={storedProofUrl} alt={`Submitted payment photo for booking ${booking.booking_reference}`} loading="lazy" decoding="async"/><a href={storedProofUrl} target="_blank" rel="noreferrer">Open photo</a></div>}
       {payment.payment_status === 'paid' && <Receipt booking={booking} payment={payment}/>}
       {payment.proof_submitted_at && <small className="visitor-proof-submitted">Proof submitted {new Date(payment.proof_submitted_at).toLocaleString()} · {payment.transaction_reference}</small>}
     </main><aside className="visitor-payment-summary"><h2>Booking summary</h2><b>{booking.site_name}</b><span>{dateLabel(booking.slot_date)}</span><span>{booking.visitor_count} visitors</span><span>Reference · {booking.booking_reference}</span><strong>Total · {money(Number(booking.total_amount))}</strong><small>{paymentStatusLabel(payment.payment_status, Number(booking.total_amount))}</small></aside></div>

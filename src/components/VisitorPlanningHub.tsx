@@ -129,7 +129,7 @@ export function VisitorPlanningHub({ sites, user, visitorActive, configured, tic
           : bookingError ? <div className="visitor-upcoming-empty" role="status"><p>Could not load your bookings.</p><button className="btn btn-outline" onClick={() => setBookingReload((value) => value + 1)}>Try again <RefreshCw size={14}/></button></div>
           : nextVisit ? <>
             <article className="visitor-upcoming-booking">
-              {nextVisitSite?.images[0] ? <img src={nextVisitSite.images[0].public_url} alt={nextVisitSite.images[0].alt_text || nextVisit.site_name}/> : <span className="visitor-upcoming-placeholder" aria-hidden="true"><Compass size={24}/></span>}
+              {nextVisitSite?.images[0] ? <img src={nextVisitSite.images[0].public_url} alt={nextVisitSite.images[0].alt_text || nextVisit.site_name} loading="lazy" decoding="async"/> : <span className="visitor-upcoming-placeholder" aria-hidden="true"><Compass size={24}/></span>}
               <div className="visitor-upcoming-details"><span className="visitor-booking-reference">{nextVisit.booking_reference}</span><h4>{nextVisit.site_name}</h4>
                 <span><CalendarDays size={15}/>{dateLabel(nextVisit.slot_date)}</span>
                 {nextVisit.starts_at && nextVisit.ends_at && <span><Clock3 size={15}/>{timeLabel(nextVisit.starts_at)}–{timeLabel(nextVisit.ends_at)}</span>}

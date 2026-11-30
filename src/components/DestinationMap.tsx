@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowUpRight, Layers, MapPin } from 'lucide-react';
+import { ArrowUpRight, Layers, MapPin, Wifi } from 'lucide-react';
 import { type LiveOccupancy, type Site } from '../lib/iliguide';
 import { capacityHeatOpacity, capacityStatus, formatCapacityPercent } from '../lib/capacity';
 import { useLiveCapacity } from '../lib/useLiveCapacity';
+import { useDisplayPreferences } from './DisplayPreferencesContext';
 import './DestinationMap.css';
 
 type CapacityZone = {
@@ -50,6 +51,9 @@ function zoneGeometry(value: unknown): Parameters<typeof L.geoJSON>[0] | null {
 }
 
 export default function DestinationMap({ site, zones = noZones, occupancy, compact = false }: Props) {
+  const { dataSaver } = useDisplayPreferences();
+  const [mapUnlocked, setMapUnlocked] = useState(false);
+  const deferTiles = dataSaver && !mapUnlocked;
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const overlayRef = useRef<L.LayerGroup | null>(null);
@@ -64,7 +68,7 @@ export default function DestinationMap({ site, zones = noZones, occupancy, compa
     && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
 
   useEffect(() => {
-    if (!hasLocation || !mapNode.current) return;
+    if (!hasLocation || deferTiles || !mapNode.current) return;
     const center: L.LatLngExpression = [latitude as number, longitude as number];
     const map = L.map(mapNode.current, { scrollWheelZoom: false, zoomControl: true }).setView(center, 16);
     L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -87,7 +91,7 @@ export default function DestinationMap({ site, zones = noZones, occupancy, compa
       mapRef.current = null;
       overlayRef.current = null;
     };
-  }, [hasLocation, latitude, longitude, site.id, site.name]);
+  }, [deferTiles, hasLocation, latitude, longitude, site.id, site.name]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -130,7 +134,7 @@ export default function DestinationMap({ site, zones = noZones, occupancy, compa
     }).addTo(overlays);
 
     zoneLayers.forEach((layer) => layer.addTo(overlays));
-  }, [latitude, liveOccupancy, longitude, site.id, site.name, zones]);
+  }, [deferTiles, latitude, liveOccupancy, longitude, site.id, site.name, zones]);
 
   const mapLink = hasLocation
     ? `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`
@@ -151,7 +155,14 @@ export default function DestinationMap({ site, zones = noZones, occupancy, compa
     {!hasLocation
       ? <p className="destination-map-message"><MapPin size={17}/> Map coordinates have not been recorded for this destination.</p>
       : <>
-        <div className="destination-gis-canvas" ref={mapNode} role="application" aria-label={`Interactive satellite GIS map focused on ${site.name}`}/>
+        {deferTiles
+          ? <div className="data-saver-placeholder data-saver-map-box">
+              <Wifi size={22} aria-hidden="true"/>
+              <b>Satellite map paused (Data Saver)</b>
+              <small>Map tiles are deferred to save mobile data on slow 4G. Coordinates: {(latitude as number).toFixed(4)}, {(longitude as number).toFixed(4)}.</small>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setMapUnlocked(true)}>Load interactive map</button>
+            </div>
+          : <div className="destination-gis-canvas" ref={mapNode} role="application" aria-label={`Interactive satellite GIS map focused on ${site.name}`}/>}
         {coordinateSource && <p className="destination-map-source-note">{coordinateSource.note} <a href={coordinateSource.url} target="_blank" rel="noopener noreferrer">{coordinateSource.label} <ArrowUpRight size={12}/></a></p>}
         <div className="destination-map-legend">
           {zoneCount > 0 && <span><i className="map-legend-zone"/>Approved site zones</span>}

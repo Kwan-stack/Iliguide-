@@ -11,6 +11,9 @@
     <link rel="icon" href="/favicon.png?v=2" type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href="/favicon.png?v=2" sizes="512x512" />
     <title>Iliguide — Discover. Book. Explore.</title>
+    <script>
+      (function(){try{var r=document.documentElement,t=localStorage.getItem('iliguide.display.theme'),s=localStorage.getItem('iliguide.display.text-size');if(t==='dark'){r.classList.add('dark');r.dataset.theme='dark';r.style.colorScheme='dark';}else{r.dataset.theme='light';r.style.colorScheme='light';}var m=s==='xlarge'?{p:125,v:1.25,k:'xlarge'}:s==='large'?{p:115,v:1.15,k:'large'}:{p:100,v:1,k:'normal'};r.dataset.textSize=m.k;r.style.setProperty('--text-scale',String(m.v));r.style.fontSize=m.p+'%';}catch(e){}})();
+    </script>
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>
