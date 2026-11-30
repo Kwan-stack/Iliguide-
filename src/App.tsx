@@ -13,12 +13,19 @@ import { AuthDialog, type AuthMode } from './components/AuthDialog';
 import { VisitorNotificationButton } from './components/VisitorNotificationButton';
 import { deactivatePushSubscription, PushNotificationControl } from './components/PushNotificationControl';
 import { StaffWorkspaceShell } from './components/StaffWorkspaceShell';
+import { DisplayPreferencesMenu } from './components/DisplayPreferencesMenu';
+import { useDisplayPreferences } from './components/DisplayPreferencesContext';
+import { DetailSkeleton, PageSkeleton, SiteCardsSkeleton } from './components/LoadingSkeleton';
+import { DestinationDetailShowcase } from './components/DestinationDetailShowcase';
 import './components/DestinationMap.css';
 import './components/VisitorGuide.css';
 import { gatekeeperPath, isGatekeeperPath, parseGatekeeperRoute, type GatekeeperPage } from './lib/gatekeeperRoutes';
 import { staffPageForRole, type AppPage } from './lib/actorRoutes';
 import { announcementIdFromPath, authSuccessPath, canShowVisitorAuthModal, destinationSlugFromPath, isAnnouncementPath, isAuthPath, isKnownAppPath, isPasswordRecoveryRequest, isWorkspacePath, pageFromPath, passwordRecoveryTarget, staffLoginUrl, staffPortalPath, staffReturnPath, visitorAuthDismissPath, visitorLoginUrl, visitorReturnPath, visitorRoutePaths, STAFF_LOGIN_PATH, VISITOR_LOGIN_PATH } from './lib/appRoutes';
 import { resolveSafeHomePath, safeNavigateBack } from './lib/safeNavigation';
+import { buildDestinationShowcase, MIMBALOT_LOCAL_PHOTO_PATH } from './lib/mimbalotContent';
+import { readCachedSites, saveCachedTicket, writeCachedSites } from './lib/offlineCache';
+import { formatWeakNetworkError, withNetworkTimeout } from './lib/networkSafety';
 const VisitorPages = lazy(() => import('./components/VisitorPages').then((module) => ({ default: module.VisitorPages })));
 const StaffPages = lazy(() => import('./components/StaffPages').then((module) => ({ default: module.StaffPages })));
 const DestinationLocator = lazy(() => import('./components/DestinationLocator'));
@@ -37,12 +44,12 @@ type StaffPage = Extract<Page, GatekeeperPage | 'Activity' | 'Slots and closures
 const todayPh = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const timePh = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 const destinationPhotos: Record<string, { src: string; author: string; source: string; license: string; licenseUrl: string }> = {
-  'tinago-falls': { src: '/falls/tinago-waterfall.jpg', author: 'Muel04', source: 'https://commons.wikimedia.org/wiki/File:Tinago_falls_in_Iligan_City.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
-  'timoga-cold-springs': { src: '/falls/timoga-spring-pool.jpg', author: 'EcoVibe', source: 'https://commons.wikimedia.org/wiki/File:Mimars_Timoga_Spring_Pool_a_Natural_Spring.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
-  'mimbalot-falls': { src: '/falls/mimbalot-falls-real.jpg', author: 'KishonShrill', source: 'https://commons.wikimedia.org/wiki/File:Iligan-city-mimbalot-falls-center-bottom.jpg', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' },
-  'sikyop-agri-tourism-adventure': { src: '/falls/sikyop-underground-river.jpg', author: 'Ada Marie Bahian / DOST Media Officer', source: 'https://pia.gov.ph/features/sikyop-agricultural-cooperative-growing-empowerment-in-the-highlands-of-rogongon/', license: 'PIA public-domain notice', licenseUrl: 'https://pia.gov.ph/features/sikyop-agricultural-cooperative-growing-empowerment-in-the-highlands-of-rogongon/' },
-  'maria-cristina-falls': { src: '/falls/maria-cristina-falls.jpg', author: 'Rolly Magpayo', source: 'https://commons.wikimedia.org/wiki/File:Maria_Cristina_Falls_Agus_River.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
-  'maria-christina-falls': { src: '/falls/maria-cristina-falls.jpg', author: 'Rolly Magpayo', source: 'https://commons.wikimedia.org/wiki/File:Maria_Cristina_Falls_Agus_River.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+  'tinago-falls': { src: '/falls/tinago-waterfall.webp', author: 'Muel04', source: 'https://commons.wikimedia.org/wiki/File:Tinago_falls_in_Iligan_City.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+  'timoga-cold-springs': { src: '/falls/timoga-spring-pool.webp', author: 'EcoVibe', source: 'https://commons.wikimedia.org/wiki/File:Mimars_Timoga_Spring_Pool_a_Natural_Spring.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+  'mimbalot-falls': { src: MIMBALOT_LOCAL_PHOTO_PATH, author: 'KishonShrill', source: 'https://commons.wikimedia.org/wiki/File:Iligan-city-mimbalot-falls-center-bottom.jpg', license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' },
+  'sikyop-agri-tourism-adventure': { src: '/falls/sikyop-underground-river.webp', author: 'Ada Marie Bahian / DOST Media Officer', source: 'https://pia.gov.ph/features/sikyop-agricultural-cooperative-growing-empowerment-in-the-highlands-of-rogongon/', license: 'PIA public-domain notice', licenseUrl: 'https://pia.gov.ph/features/sikyop-agricultural-cooperative-growing-empowerment-in-the-highlands-of-rogongon/' },
+  'maria-cristina-falls': { src: '/falls/maria-cristina-falls.webp', author: 'Rolly Magpayo', source: 'https://commons.wikimedia.org/wiki/File:Maria_Cristina_Falls_Agus_River.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+  'maria-christina-falls': { src: '/falls/maria-cristina-falls.webp', author: 'Rolly Magpayo', source: 'https://commons.wikimedia.org/wiki/File:Maria_Cristina_Falls_Agus_River.jpg', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' },
 };
 const destinationPhoto = (slug: string) => destinationPhotos[slug];
 const isPasswordRecoveryUrl = () => isPasswordRecoveryRequest(window.location.search, window.location.hash)
@@ -227,8 +234,18 @@ export default function App() {
 
   const reloadSites = useCallback(async (nextRole: Profile['role'] = 'visitor', nextAssignments: StaffAssignment[] = []) => {
     if (!supabaseConfigured) { setSites([]); setSitesLoaded(true); return; }
+    const cacheScope = nextRole === 'visitor' ? 'visitor' : `staff-${nextRole}`;
+    const cached = typeof window !== 'undefined' ? readCachedSites(cacheScope, window.localStorage) : null;
+    if (cached && cached.sites.length > 0) {
+      setSites((current) => (current.length ? current : cached.sites));
+      setSitesLoaded(true);
+      const cachedPermitted = nextRole === 'visitor' ? cached.sites : cached.sites.filter((site) =>
+        nextRole === 'tourism_office' || nextAssignments.some((assignment) => assignment.site_id === site.id),
+      );
+      setSiteId((current) => cachedPermitted.some((site) => site.id === current) ? current : cachedPermitted[0]?.id ?? '');
+    }
     try {
-      const rows = await loadSites(nextRole !== 'visitor');
+      const rows = await withNetworkTimeout(loadSites(nextRole !== 'visitor'), 14000, 'Loading destinations');
       let scopedRows = rows;
       if (nextRole === 'tourism_office') {
         const { data: organization, error } = await db().from('management_organizations').select('id').eq('authority', 'tourism_office').maybeSingle();
@@ -238,13 +255,20 @@ export default function App() {
       setSites(scopedRows);
       setSitesLoaded(true);
       setDataError('');
+      if (typeof window !== 'undefined') {
+        writeCachedSites(cacheScope, scopedRows, window.localStorage);
+      }
       const permitted = nextRole === 'visitor' ? scopedRows : scopedRows.filter((site) =>
         nextRole === 'tourism_office' || nextAssignments.some((assignment) => assignment.site_id === site.id),
       );
       setSiteId((current) => permitted.some((site) => site.id === current) ? current : permitted[0]?.id ?? '');
     } catch (error) {
       setSitesLoaded(true);
-      setDataError(error instanceof Error ? error.message : 'Could not load destinations.');
+      setDataError(
+        cached && cached.sites.length > 0
+          ? formatWeakNetworkError(error, 'Showing saved destination details while connection recovers.')
+          : formatWeakNetworkError(error, 'Could not load destinations.'),
+      );
     }
   }, []);
 
@@ -637,7 +661,7 @@ export default function App() {
     let confirmed = false;
     const uploadedPwdPaths: string[] = [];
     try {
-      const hold: CreatedHold = await createHold({
+      const hold: CreatedHold = await withNetworkTimeout(createHold({
         slotId: selectedSlot,
         name: visitor.name.trim(),
         adults: party.adults,
@@ -646,7 +670,7 @@ export default function App() {
         email: visitor.email.trim(),
         phone: visitor.phone.trim(),
         visitors: visitorInformationPayload(visitorInformation, activeSite.slug),
-      });
+      }), 18000, 'Creating your reservation hold');
       createdHold = hold;
       if (pwdCount > 0) {
         const pwdRecords: Array<{ sequence_number: number; disability_category: string; image_path: string }> = [];
@@ -704,7 +728,7 @@ export default function App() {
         try { if (uploadedPwdPaths.length) await db().storage.from('pwd-id-documents').remove(uploadedPwdPaths); } catch { /* Best effort rollback; private retention policy cleans up failed uploads. */ }
         try { await db().rpc('cancel_pwd_booking_hold', { p_booking_id: createdHold.booking_id }); } catch { /* The hold still expires automatically. */ }
       }
-      const message = error instanceof Error ? error.message : 'Could not create the booking hold.';
+      const message = formatWeakNetworkError(error, 'Could not create the booking hold.');
       if (confirmed) { setActiveBooking(null); go('Bookings'); }
       notify(message + (createdHold && !confirmed ? ' The reservation hold expires in ten minutes.' : ''));
     } finally { reserveLockRef.current = false; setBusy(false); }
@@ -727,14 +751,23 @@ export default function App() {
   const makeTicket = async (booking: Booking, token = activeGuestCode) => {
     setBusy(true);
     try {
-      const ticket = await invokeFunction<{ token: string; booking: Booking }>('ticket', {
-        booking_reference: booking.booking_reference,
-        guest_access_token: token || null,
-      });
-      setActiveTicket(ticket as unknown as IssuedTicket);
-      setActiveBooking({ ...booking, ...ticket.booking });
+      const ticket = await withNetworkTimeout(
+        invokeFunction<{ token: string; booking: Booking }>('ticket', {
+          booking_reference: booking.booking_reference,
+          guest_access_token: token || null,
+        }),
+        14000,
+        'Loading your QR ticket',
+      );
+      const issued = ticket as unknown as IssuedTicket;
+      const mergedBooking = { ...booking, ...ticket.booking };
+      setActiveTicket(issued);
+      setActiveBooking(mergedBooking);
+      if (typeof window !== 'undefined' && user?.id) {
+        saveCachedTicket(user.id, mergedBooking, issued, window.localStorage);
+      }
       go('Tickets');
-    } catch (error) { notify(error instanceof Error ? error.message : 'Could not issue the ticket.'); }
+    } catch (error) { notify(formatWeakNetworkError(error, 'Could not issue the ticket.')); }
     finally { setBusy(false); }
   };
 
@@ -777,7 +810,7 @@ export default function App() {
     return <StaffWorkspaceShell role={staffRole} homePath={staffHomePath} userId={user.id} siteSlug={staffRole === 'gatekeeper' ? assignedGatekeeperSite?.slug : undefined} siteId={staffRole === 'gatekeeper' ? assignedGatekeeperSite?.id : undefined} dataError={dataError}
       onRetry={() => { setDataError(''); void reloadSites(role, assignments); }} toast={toast}
       onSignOut={() => { void signOut(); }}>
-      <Suspense fallback={<section className="section-wrap loading-screen">Loading workspace…</section>}>
+      <Suspense fallback={<PageSkeleton label="Loading staff workspace" />}>
         <StaffPages page={staffPage} role={staffRole} sites={permittedSites} siteId={siteId} setSiteId={setSiteId}
           assignments={assignments} notify={notify} busy={busy} setBusy={setBusy}
           refresh={() => { void reloadSites(role, assignments); }} go={go} user={user}/>
@@ -794,7 +827,9 @@ export default function App() {
       {!authPage && role === 'visitor' && <nav className={mobileNav ? 'main-nav open' : 'main-nav'}>{nav.map(([label, target]) =>
         <button key={label} aria-current={page === target ? 'page' : undefined} onClick={() => { go(target as Page); setMobileNav(false); }}>{label}</button>)}</nav>
       }
-      <div className="header-actions">{authPage
+      <div className="header-actions">
+        <DisplayPreferencesMenu variant="visitor" />
+        {authPage
         ? passwordRecovery ? null : <Link className="link-btn" to="/">Explore Iligan</Link>
         : role === 'visitor'
         ? user
@@ -856,11 +891,11 @@ export default function App() {
             recoveryTokenHash={new URLSearchParams(location.search).get('token_hash')}
             recoverySessionUserId={getPasswordRecoveryUserId()} initialRecoveryError={passwordRecoveryError}
             onRecoverySession={markRecoverySession}/>
-      : isAnnouncementPath(location.pathname) ? <Suspense fallback={<section className="section-wrap loading-screen">Loading destination updates…</section>}><VisitorAnnouncementPages announcementId={announcementIdFromPath(location.pathname)} sites={sites} sitesLoaded={sitesLoaded}/></Suspense>
-      : <Suspense fallback={<section className="section-wrap loading-screen">Loading workspace…</section>}>
+      : isAnnouncementPath(location.pathname) ? <Suspense fallback={<PageSkeleton label="Loading destination updates" />}><VisitorAnnouncementPages announcementId={announcementIdFromPath(location.pathname)} sites={sites} sitesLoaded={sitesLoaded}/></Suspense>
+      : <Suspense fallback={<PageSkeleton label="Loading page" />}>
       {page === 'Landing' && <LandingPage onExplore={() => go('Discover')}/>}
       {page === 'Discover' && role !== 'gatekeeper' && <HomePage
-        sites={visibleSites} destinationOptions={permittedSites} allCount={sites.length} categories={categories} category={category}
+        sites={visibleSites} sitesLoaded={sitesLoaded} destinationOptions={permittedSites} allCount={sites.length} categories={categories} category={category}
         setCategory={setCategory} destinationQuery={destinationQuery} setDestinationQuery={setDestinationQuery} search={search} setSearch={setSearch} visitDate={date} setVisitDate={setDate} openSite={openSite}
         user={user} visitorActive={profile?.role === 'visitor' && profile.account_status === 'active'} configured={supabaseConfigured} ticketBusy={busy}
         onGo={go} onLogin={(returnTo) => navigate(visitorLoginUrl(returnTo))}
@@ -874,22 +909,17 @@ export default function App() {
         savedSiteIds={savedSiteIds} onToggleSavedSite={toggleSavedSite}
       />}
       {page === 'Destinations' && role !== 'gatekeeper' && <DestinationsPage
-        sites={destinationSites} allCount={permittedSites.length} categories={categories} category={category}
+        sites={destinationSites} sitesLoaded={sitesLoaded} allCount={permittedSites.length} categories={categories} category={category}
         setCategory={setCategory} destinationQuery={destinationQuery} setDestinationQuery={setDestinationQuery} openSite={openSite} savedSiteIds={savedSiteIds} onToggleSavedSite={toggleSavedSite}
       />}
       {page === 'Destination map' && role !== 'gatekeeper' && <DestinationLocator sites={sites} openSite={openSite} bookSite={(site, preferredStart) => openSite(site, true, preferredStart)} visitDate={date} setVisitDate={setDate} visitorCount={party.adults + party.children} setVisitorCount={(count) => setParty((current) => { const children = Math.min(current.children, count - 1); return { ...current, adults: count - children, children, pwd: Math.min(current.pwd, count) }; })}/>}
-      {page === 'Destination' && !activeSite && <section className="content-page section-wrap"><div className="empty-card" role="status"><Compass size={28}/><h3>{sitesLoaded ? 'Destination unavailable' : 'Loading destination details'}</h3><p>{sitesLoaded ? 'This destination is not currently available.' : 'Fetching the current published destination details.'}</p><button className="btn btn-outline" onClick={() => go('Discover')}>Browse destinations</button></div></section>}
+      {page === 'Destination' && !activeSite && (!sitesLoaded
+        ? <DetailSkeleton />
+        : <section className="content-page section-wrap"><div className="empty-card" role="status"><Compass size={28}/><h3>Destination unavailable</h3><p>This destination is not currently available.</p><button className="btn btn-outline" onClick={() => go('Discover')}>Browse destinations</button></div></section>)}
       {page === 'Destination' && activeSite && <section className="details-page section-wrap">
         <button className="back-link" onClick={() => go('Discover')}>← All destinations</button>
-        <div className="details-top"><div><span className="eyebrow"><span className="eyebrow-line"/> ILIGAN CITY · {activeSite.category.toUpperCase()}</span>
-          <h1>{activeSite.name}</h1>
-        </div><span className="status-tag">{activeSite.status.replace('_', ' ')}</span></div>
         <div className="details-layout"><div>
-          <div className="gallery">{activeSite.images.length ? activeSite.images.slice(0, 3).map((image, index) =>
-            <img className={index === 0 ? 'gallery-main' : ''} key={image.id} src={image.public_url} alt={image.alt_text || activeSite.name}/>) :
-            destinationPhoto(activeSite.slug) ? <img className="gallery-main" src={destinationPhoto(activeSite.slug).src} alt={activeSite.name}/> :
-              <div className="gallery-empty"><Compass size={32}/><span>Photos will appear here when this destination adds them.</span></div>}</div>
-          {!activeSite.images.length && destinationPhoto(activeSite.slug) && <PhotoCredit slug={activeSite.slug}/>}
+          <DestinationDetailShowcase site={activeSite} visitDate={date} fallbackPhoto={destinationPhoto(activeSite.slug)}/>
           <div className="detail-copy"><h3>About this place</h3><p>{activeSite.description || 'The destination manager has not added a description yet.'}</p>
             <p><MapPin size={14}/> {activeSite.address || 'Location details not provided'}</p>
             <Suspense fallback={<div className="destination-map-placeholder" role="status">Loading interactive map…</div>}><DestinationMap site={activeSite}/></Suspense>
@@ -912,15 +942,15 @@ export default function App() {
         {supabaseConfigured && <DestinationReviews siteId={activeSite.id} isVisitor={profile?.role === 'visitor' && profile.account_status === 'active'} notify={notify}/>}
       </section>}
       {page === 'Booking' && !activeSite && <section className="content-page section-wrap"><div className="empty-card" role="status"><h3>{sitesLoaded ? 'Destination unavailable' : 'Loading destination details'}</h3><p>Booking requires an active published destination.</p></div></section>}
-      {page === 'Booking' && activeSite && role === 'visitor' && profile?.account_status === 'active' && activeSite.fee_information_confirmed && <Suspense fallback={<section className="section-wrap loading-screen">Loading booking steps…</section>}><VisitorBookingFlow
+      {page === 'Booking' && activeSite && role === 'visitor' && profile?.account_status === 'active' && activeSite.fee_information_confirmed && <Suspense fallback={<PageSkeleton label="Loading booking steps" />}><VisitorBookingFlow
         site={activeSite} step={bookingStep} setStep={setBookingStep} date={date} setDate={setDate} slots={availableSlots} slotsLoading={slotsLoading} selectedSlot={selectedSlot} setSelectedSlot={setSelectedSlotId}
         party={party} setParty={setParty} visitors={visitorInformation} setVisitors={setVisitorInformation} contact={visitor} setContact={setVisitor}
         travelers={travelers} selectedTravelerId={selectedTravelerId} setSelectedTravelerId={setSelectedTravelerId} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
         paymentApplication={paymentApplication} setPaymentApplication={setPaymentApplication} paymentSettings={paymentSettings} amount={bookingTotal} busy={busy}
         onSubmit={() => void reserve()} onBackToDestination={() => go('Destination')} notify={notify} today={todayPh()}/></Suspense>}
       {page === 'Booking' && activeSite && (!user || profile?.account_status !== 'active' || profile.role !== 'visitor') && <section className="content-page section-wrap"><div className="empty-card"><h3>Visitor account required</h3><p>Sign in to reserve this destination.</p><button className="btn btn-primary" onClick={() => navigate(visitorLoginUrl(`/destinations/${activeSite.slug}/book`))}>Sign in <ArrowRight size={15}/></button></div></section>}
-      {page === 'Payment' && <Suspense fallback={<section className="section-wrap loading-screen">Loading payment…</section>}><VisitorManualPaymentPage reference={decodeURIComponent(location.pathname.split('/').pop() ?? '')} notify={notify} onBack={() => go('Bookings')} onConfirmed={() => { const reference = decodeURIComponent(location.pathname.split('/').pop() ?? ''); navigate(`/booking-confirmation/${encodeURIComponent(reference)}`); setPage('Booking confirmation'); }}/></Suspense>}
-      {page === 'Booking confirmation' && <Suspense fallback={<section className="section-wrap loading-screen">Loading confirmation…</section>}><BookingConfirmationPage reference={decodeURIComponent(location.pathname.split('/').pop() ?? '')} onBookings={() => go('Bookings')}/></Suspense>}
+      {page === 'Payment' && <Suspense fallback={<PageSkeleton label="Loading payment" />}><VisitorManualPaymentPage reference={decodeURIComponent(location.pathname.split('/').pop() ?? '')} notify={notify} onBack={() => go('Bookings')} onConfirmed={() => { const reference = decodeURIComponent(location.pathname.split('/').pop() ?? ''); navigate(`/booking-confirmation/${encodeURIComponent(reference)}`); setPage('Booking confirmation'); }}/></Suspense>}
+      {page === 'Booking confirmation' && <Suspense fallback={<PageSkeleton label="Loading confirmation" />}><BookingConfirmationPage reference={decodeURIComponent(location.pathname.split('/').pop() ?? '')} onBookings={() => go('Bookings')}/></Suspense>}
       {page === 'How it works' && <HowPage onGo={go} visitorActive={Boolean(user)}/>}
       {(page === 'Bookings' || page === 'Tickets' || page === 'Account') && <VisitorPages key={user?.id ?? 'visitor'}
         page={page} reviewOnly={page === 'Bookings' && new URLSearchParams(location.search).get('view') === 'reviews'} user={user} profile={profile} booking={activeBooking} ticket={activeTicket} guestAccessToken={activeGuestCode}
@@ -959,8 +989,9 @@ export default function App() {
 }
 
 function LandingPage({ onExplore }: { onExplore: () => void }) {
+  const { dataSaver } = useDisplayPreferences();
   return <section className="landing-page">
-    <img className="landing-photo" src="/tropical-waterfall-lagoon.png" alt="Tropical waterfall lagoon with a bamboo raft"/>
+    {!dataSaver && <img className="landing-photo" src="/tropical-waterfall-lagoon.webp" alt="Tropical waterfall lagoon with a bamboo raft" decoding="async"/>}
     <div className="landing-shade"/>
     <div className="landing-copy">
       <span className="eyebrow"><span className="eyebrow-line"/> ILIGAN CITY · ILIGUIDE</span>
@@ -971,8 +1002,8 @@ function LandingPage({ onExplore }: { onExplore: () => void }) {
   </section>;
 }
 
-function HomePage({ sites, destinationOptions, allCount, categories, category, setCategory, destinationQuery, setDestinationQuery, search, setSearch, visitDate, setVisitDate, openSite, user, visitorActive, configured, ticketBusy, onGo, onLogin, onRateReview, onTicket, savedSiteIds, onToggleSavedSite }: {
-  sites: Site[]; destinationOptions: Site[]; allCount: number; categories: string[]; category: string;
+function HomePage({ sites, sitesLoaded, destinationOptions, allCount, categories, category, setCategory, destinationQuery, setDestinationQuery, search, setSearch, visitDate, setVisitDate, openSite, user, visitorActive, configured, ticketBusy, onGo, onLogin, onRateReview, onTicket, savedSiteIds, onToggleSavedSite }: {
+  sites: Site[]; sitesLoaded: boolean; destinationOptions: Site[]; allCount: number; categories: string[]; category: string;
   destinationQuery: string; setDestinationQuery: (value: string) => void;
   setCategory: (value: string) => void; search: string; setSearch: (value: string) => void;
   visitDate: string; setVisitDate: (value: string) => void;
@@ -995,38 +1026,43 @@ function HomePage({ sites, destinationOptions, allCount, categories, category, s
       onGo={onGo} onLogin={onLogin} onTicket={onTicket}>
     <section className="destinations-section visitor-home-destinations" id="destinations"><div className="section-heading"><div><span className="eyebrow"><span className="eyebrow-line"/> THE GOOD STUFF</span><h2>Places worth<br className="mobile-only"/> <em>getting lost in.</em></h2></div><Link className="text-link" to="/destinations" aria-label={'View all ' + allCount + ' published destinations'} onClick={() => setCategory('All')}>{allCount} published destinations <ArrowRight size={17}/></Link></div>
       <div className="dest-toolbar"><p>Explore destinations published by the Tourism Office.</p><div className="dest-filter-controls"><label className="destination-search"><Search size={15}/><input value={destinationQuery} onChange={(event) => setDestinationQuery(event.target.value)} placeholder="Search destinations" aria-label="Search destinations"/></label><label className="destination-category-filter"><Filter size={15}/><select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Filter destinations by category">{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label></div></div>
-      <div className="site-grid">{filteredSites.map((site, index) => <SiteCard key={site.id} site={site} index={index} onOpen={() => openSite(site)} isSaved={savedSiteIds.includes(site.id)} onToggleSaved={() => onToggleSavedSite(site.id)}/>)}</div>
-      {!filteredSites.length && <div className="empty-state"><Compass size={32}/><h3>No destinations listed yet</h3><p>{allCount === 0 ? 'When a Tourism Office administrator publishes a destination, it will appear here.' : 'No places match this search. Try a different name or category.'}</p></div>}
+      {!sitesLoaded && !filteredSites.length ? <SiteCardsSkeleton count={4} />
+        : <div className="site-grid">{filteredSites.map((site, index) => <SiteCard key={site.id} site={site} index={index} visitDate={visitDate} onOpen={() => openSite(site)} isSaved={savedSiteIds.includes(site.id)} onToggleSaved={() => onToggleSavedSite(site.id)}/>)}</div>}
+      {sitesLoaded && !filteredSites.length && <div className="empty-state"><Compass size={32}/><h3>No destinations listed yet</h3><p>{allCount === 0 ? 'When a Tourism Office administrator publishes a destination, it will appear here.' : 'No places match this search. Try a different name or category.'}</p></div>}
     </section>
     </VisitorPlanningHub>
   </>;
 }
 
-function DestinationsPage({ sites, allCount, categories, category, setCategory, destinationQuery, setDestinationQuery, openSite, savedSiteIds, onToggleSavedSite }: {
-  sites: Site[]; allCount: number; categories: string[]; category: string; setCategory: (value: string) => void;
+function DestinationsPage({ sites, sitesLoaded, allCount, categories, category, setCategory, destinationQuery, setDestinationQuery, openSite, savedSiteIds, onToggleSavedSite }: {
+  sites: Site[]; sitesLoaded: boolean; allCount: number; categories: string[]; category: string; setCategory: (value: string) => void;
   destinationQuery: string; setDestinationQuery: (value: string) => void;
   openSite: (site: Site) => void; savedSiteIds: string[]; onToggleSavedSite: (siteId: string) => void;
 }) {
   const filteredSites = sites.filter((site) => (site.name + ' ' + site.address + ' ' + site.category).toLowerCase().includes(destinationQuery.trim().toLowerCase()));
+  const today = todayPh();
   return <section className="destinations-section destination-list-page section-wrap">
     <div className="section-heading"><div><span className="eyebrow"><span className="eyebrow-line"/> ILIGAN CITY · PLACES TO EXPLORE</span><h1>Explore <em>destinations.</em></h1></div><span className="text-link">{allCount} published destinations</span></div>
     <div className="dest-toolbar"><p>Browse destinations published by Iligan destination teams.</p><div className="dest-filter-controls"><label className="destination-search"><Search size={15}/><input value={destinationQuery} onChange={(event) => setDestinationQuery(event.target.value)} placeholder="Search destinations" aria-label="Search destinations"/></label><label className="destination-category-filter"><Filter size={15}/><select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Filter destinations by category">{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label></div></div>
-    <div className="site-grid">{filteredSites.map((site, index) => <SiteCard key={site.id} site={site} index={index} onOpen={() => openSite(site)} isSaved={savedSiteIds.includes(site.id)} onToggleSaved={() => onToggleSavedSite(site.id)}/>)}</div>
-    {!filteredSites.length && <div className="empty-state"><Compass size={32}/><h3>No destinations listed yet</h3><p>{allCount === 0 ? 'When a Tourism Office administrator publishes a destination, it will appear here.' : destinationQuery ? 'No destinations match this search. Try a different name or category.' : 'No places in this category. Try another category.'}</p></div>}
+    {!sitesLoaded && !filteredSites.length ? <SiteCardsSkeleton count={4} />
+      : <div className="site-grid">{filteredSites.map((site, index) => <SiteCard key={site.id} site={site} index={index} visitDate={today} onOpen={() => openSite(site)} isSaved={savedSiteIds.includes(site.id)} onToggleSaved={() => onToggleSavedSite(site.id)}/>)}</div>}
+    {sitesLoaded && !filteredSites.length && <div className="empty-state"><Compass size={32}/><h3>No destinations listed yet</h3><p>{allCount === 0 ? 'When a Tourism Office administrator publishes a destination, it will appear here.' : destinationQuery ? 'No destinations match this search. Try a different name or category.' : 'No places in this category. Try another category.'}</p></div>}
   </section>;
 }
 
 function HeroSlideshow() {
+  const { dataSaver } = useDisplayPreferences();
   const [activeSlide, setActiveSlide] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const paused = hovered || focused;
+  const paused = hovered || focused || dataSaver;
   const slide = heroSlides[activeSlide];
 
   useEffect(() => {
+    if (dataSaver) return;
     const nextImage = new Image();
     nextImage.src = heroSlides[(activeSlide + 1) % heroSlides.length].src;
-  }, [activeSlide]);
+  }, [activeSlide, dataSaver]);
 
   useEffect(() => {
     if (paused || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
@@ -1037,7 +1073,9 @@ function HeroSlideshow() {
   const moveSlide = (offset: number) => setActiveSlide((index) => (index + offset + heroSlides.length) % heroSlides.length);
 
   return <div className="hero-image" role="region" aria-roledescription="carousel" aria-label="Iligan City destinations" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
-    {heroSlides.map((item, index) => <img key={item.src} className={`hero-slide-image hero-slide-image--${index + 1}${activeSlide === index ? ' active' : ''}`} src={item.src} alt={activeSlide === index ? item.alt : ''} aria-hidden={activeSlide !== index} loading={activeSlide === index ? 'eager' : 'lazy'} decoding="async" {...({ fetchpriority: activeSlide === index ? 'high' : 'low' } as Record<string, string>)}/>)}
+    {dataSaver
+      ? <img key={slide.src} className={`hero-slide-image hero-slide-image--${activeSlide + 1} active`} src={slide.src} alt={slide.alt} loading="eager" decoding="async"/>
+      : heroSlides.map((item, index) => <img key={item.src} className={`hero-slide-image hero-slide-image--${index + 1}${activeSlide === index ? ' active' : ''}`} src={item.src} alt={activeSlide === index ? item.alt : ''} aria-hidden={activeSlide !== index} loading={activeSlide === index ? 'eager' : 'lazy'} decoding="async" {...({ fetchpriority: activeSlide === index ? 'high' : 'low' } as Record<string, string>)}/>)}
     <div className="image-shade"/><div className="hero-image-label"><span className="live-dot"/> ILIGAN CITY</div>
     <div className="image-caption"><span>{slide.name}</span><i/><span>NORTHERN MINDANAO</span></div>
     <div className="hero-slider-controls" aria-label="Choose a featured destination">
@@ -1048,17 +1086,46 @@ function HeroSlideshow() {
   </div>;
 }
 
-function SiteCard({ site, index, onOpen, isSaved, onToggleSaved }: { site: Site; index: number; onOpen: () => void; isSaved: boolean; onToggleSaved: () => void }) {
+function SiteCard({ site, index, visitDate, onOpen, isSaved, onToggleSaved }: { site: Site; index: number; visitDate: string; onOpen: () => void; isSaved: boolean; onToggleSaved: () => void }) {
+  const { dataSaver } = useDisplayPreferences();
   const image = site.images.find((item) => item.image_role === 'cover') ?? site.images[0];
   const fallbackPhoto = !image ? destinationPhoto(site.slug) : undefined;
-  return <article className={'site-card card-' + (index % 4)}><button className="site-photo" onClick={onOpen} aria-label={'View ' + site.name}>
-    {image ? <img src={image.public_url} alt={image.alt_text || site.name}/> : fallbackPhoto ? <img src={fallbackPhoto.src} alt={site.name}/> : <span className="site-photo-empty"><Compass size={27}/></span>}
-    <span className="photo-index">{String(index + 1).padStart(2, '0')} <i/> ILIGAN</span></button>
-    <button className={isSaved ? 'site-save-btn saved' : 'site-save-btn'} aria-label={isSaved ? 'Remove ' + site.name + ' from saved places' : 'Save ' + site.name} aria-pressed={isSaved} onClick={onToggleSaved}><Heart size={17} fill={isSaved ? 'currentColor' : 'none'}/></button>
-    <div className="site-card-info">{fallbackPhoto && <PhotoCredit slug={site.slug}/>}<div className="site-meta"><span>{site.category}</span><span>{site.status.replace('_', ' ')}</span></div>
-      <button className="site-title" onClick={onOpen}>{site.name}<ArrowRight size={17}/></button>
-      <div className="site-loc"><MapPin size={13}/>{site.address || 'Iligan City'}</div>
-      <div className="card-bottom"><span>{site.fee_information_confirmed ? <>From <b>{money(site.adult_fee)}</b> <small>/ adult</small></> : 'Fees not published'}</span><button onClick={onOpen}>See details <ArrowRight size={14}/></button></div></div>
+  const showcase = buildDestinationShowcase(site, null, visitDate);
+  const chipToneClass = showcase.availabilityTone === 'closed'
+    ? 'site-photo-chip--closed'
+    : showcase.availabilityTone === 'open'
+      ? 'site-photo-chip--open'
+      : '';
+  return <article className={`site-card card-${index % 4}${showcase.isFeaturedWaterfall ? ' site-card--featured' : ''}`}>
+    <button type="button" className="site-photo" onClick={onOpen} aria-label={'View ' + site.name}>
+      {dataSaver ? (
+        <span className="data-saver-placeholder data-saver-placeholder--card">
+          <Compass size={26} aria-hidden="true" />
+          <b>{site.name}</b>
+          <small>Data Saver · Tap for details &amp; photos</small>
+        </span>
+      ) : image ? (
+        <img src={image.public_url} alt={image.alt_text || site.name} loading="lazy" decoding="async" />
+      ) : fallbackPhoto ? (
+        <img src={fallbackPhoto.src} alt={site.name} loading="lazy" decoding="async" />
+      ) : (
+        <span className="site-photo-empty"><Compass size={27}/></span>
+      )}
+      {!dataSaver && <span className="site-photo-scrim" aria-hidden="true" />}
+      <span className="photo-index">{String(index + 1).padStart(2, '0')} <i/> ILIGAN</span>
+      <span className="site-photo-overlay">
+        <span className="site-photo-badges">
+          <span className={`site-photo-chip ${chipToneClass}`}>{showcase.availabilityLabel}</span>
+          <span className="site-photo-chip">{site.category}</span>
+        </span>
+      </span>
+    </button>
+    <button type="button" className={isSaved ? 'site-save-btn saved' : 'site-save-btn'} aria-label={isSaved ? 'Remove ' + site.name + ' from saved places' : 'Save ' + site.name} aria-pressed={isSaved} onClick={onToggleSaved}><Heart size={17} fill={isSaved ? 'currentColor' : 'none'}/></button>
+    <div className="site-card-info">{!dataSaver && fallbackPhoto && <PhotoCredit slug={site.slug}/>}<div className="site-meta"><span>{site.category}</span><span>{site.status.replace('_', ' ')}</span></div>
+      <button type="button" className="site-title" onClick={onOpen}>{site.name}<ArrowRight size={17}/></button>
+      <div className="site-loc"><MapPin size={13}/>{showcase.locationTag}</div>
+      <p className="site-card-tagline">{showcase.tagline}</p>
+      <div className="card-bottom"><span>{site.fee_information_confirmed ? <>From <b>{money(site.adult_fee)}</b> <small>/ adult</small></> : 'Fees not published'}</span><button type="button" onClick={onOpen}>See details <ArrowRight size={14}/></button></div></div>
   </article>;
 }
 

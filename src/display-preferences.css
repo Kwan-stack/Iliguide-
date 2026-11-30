@@ -1,0 +1,1616 @@
+/* ==========================================================================
+   ILIGUIDE DISPLAY PREFERENCES, NIGHT MODE, TEXT SCALING,
+   MIMBALOT FALLS SHOWCASE, DATA SAVER & SKELETONS
+   ========================================================================== */
+
+:root {
+  --text-scale: 1;
+  --surface-card: #ffffff;
+  --surface-subtle: #f5f8fa;
+  --surface-elevated: #ffffff;
+  --surface-border: #dce5ea;
+  --text-primary: #1b2935;
+  --text-secondary: #526471;
+  --accent-primary: #006f93;
+  --accent-bright: #009bce;
+  --advisory-info-bg: #eef7fb;
+  --advisory-info-border: #bddce8;
+  --advisory-info-text: #11475c;
+  --advisory-warn-bg: #fef3e6;
+  --advisory-warn-border: #f0c48a;
+  --advisory-warn-text: #7c4508;
+  --skeleton-base: #e6eef2;
+  --skeleton-shine: #f4f8fa;
+}
+
+/* --------------------------------------------------------------------------
+   1. SHARED DISPLAY & ACCESSIBILITY MENU
+   -------------------------------------------------------------------------- */
+.display-prefs {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.display-prefs-trigger {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.display-prefs-trigger:hover,
+.display-prefs-trigger.is-open {
+  border-color: var(--accent-bright);
+  background: var(--wash);
+  color: var(--accent-primary);
+}
+
+.display-prefs-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-bright);
+}
+
+.display-prefs-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(320px, calc(100vw - 24px));
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--surface-border);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 18px 42px rgba(8, 28, 42, 0.22);
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.display-prefs-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.display-prefs-header b {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+}
+
+.display-prefs-header small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.display-prefs-close {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.display-prefs-close:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.display-prefs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.display-prefs-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.display-prefs-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.display-prefs-segmented button,
+.display-prefs-size-grid button {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.display-prefs-size-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.display-prefs-size-grid button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+}
+
+.display-prefs-size-grid button strong {
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.display-prefs-size-grid button small {
+  font-size: 0.72rem;
+  opacity: 0.82;
+}
+
+.display-prefs-segmented button.active,
+.display-prefs-size-grid button.active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #ffffff;
+}
+
+.display-prefs-toggle {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+
+.display-prefs-toggle.is-on {
+  border-color: var(--accent-bright);
+  background: var(--advisory-info-bg);
+}
+
+.display-prefs-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.display-prefs-toggle-copy strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+}
+
+.display-prefs-toggle-copy small {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.display-prefs-switch-track {
+  flex-shrink: 0;
+  width: 42px;
+  height: 24px;
+  border-radius: 99px;
+  background: #b7c6d0;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  transition: background-color 0.16s ease;
+}
+
+.display-prefs-toggle.is-on .display-prefs-switch-track {
+  background: var(--accent-primary);
+  justify-content: flex-end;
+}
+
+.display-prefs-switch-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 760px) {
+  .display-prefs-trigger {
+    padding: 0 10px;
+  }
+  .display-prefs-trigger-label {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. MIMBALOT FALLS & DESTINATION VISUAL UPGRADE (LIGHT + NIGHT READY)
+   -------------------------------------------------------------------------- */
+.site-photo {
+  position: relative;
+  width: 100%;
+  height: auto !important;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  display: block;
+  background: #1a3542;
+  overflow: hidden;
+  text-align: left;
+}
+
+.site-photo-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(6, 22, 33, 0.84) 0%,
+    rgba(6, 22, 33, 0.34) 44%,
+    rgba(6, 22, 33, 0.04) 76%
+  );
+  pointer-events: none;
+}
+
+.site-photo-overlay {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #ffffff;
+  pointer-events: none;
+}
+
+.site-photo-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.site-photo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(9, 28, 41, 0.78);
+  color: #f1f7fa;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  backdrop-filter: blur(4px);
+}
+
+.site-photo-chip--open {
+  background: rgba(13, 118, 79, 0.9);
+  color: #ffffff;
+}
+
+.site-photo-chip--closed {
+  background: rgba(181, 61, 51, 0.92);
+  color: #ffffff;
+}
+
+.site-card--featured {
+  border-color: rgba(0, 155, 206, 0.38);
+}
+
+.site-card-tagline {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Destination Detail Hero with 16:9 Aspect Ratio & Bottom Dark Scrim */
+.dest-hero {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 240px;
+  max-height: 460px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #102a38;
+  box-shadow: var(--shadow);
+  margin-bottom: 18px;
+}
+
+.dest-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dest-hero-empty-bg {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 20% 20%, #155c6e 0%, #0d3647 52%, #091d2b 100%);
+}
+
+.dest-hero-saver-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(8, 28, 41, 0.78);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
+.dest-hero-saver-btn:hover {
+  background: rgba(12, 46, 68, 0.92);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.dest-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(6, 20, 31, 0.9) 0%,
+    rgba(6, 20, 31, 0.45) 45%,
+    rgba(6, 20, 31, 0.12) 100%
+  );
+  pointer-events: none;
+}
+
+.dest-hero-content {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 22px;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dest-hero-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dest-hero-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(8, 25, 38, 0.72);
+  color: #eaf5fa;
+  font-size: 0.78rem;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+}
+
+.dest-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.dest-hero-badge--open {
+  background: #138a5e;
+  color: #ffffff;
+}
+
+.dest-hero-badge--moderate {
+  background: #b57310;
+  color: #ffffff;
+}
+
+.dest-hero-badge--warning {
+  background: #c84b26;
+  color: #ffffff;
+}
+
+.dest-hero-badge--closed {
+  background: #b53d33;
+  color: #ffffff;
+}
+
+.dest-hero-title {
+  margin: 0;
+  font-family: Manrope, sans-serif;
+  font-size: clamp(1.75rem, 3.6vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+}
+
+.dest-hero-tagline {
+  margin: 0;
+  max-width: 640px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: rgba(240, 248, 252, 0.94);
+}
+
+.dest-secondary-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.dest-secondary-gallery img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+}
+
+/* Scannable 4-Card Quick Facts Grid */
+.dest-quick-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.dest-fact-card {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.dest-fact-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--wash);
+  color: var(--accent-primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.dest-fact-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dest-fact-body small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.dest-fact-body strong {
+  font-family: Manrope, sans-serif;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+}
+
+.dest-fact-body span {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  overflow-wrap: break-word;
+}
+
+/* Highlights / Amenities Strip */
+.dest-highlights {
+  margin: 16px 0 18px;
+}
+
+.dest-highlights h3 {
+  margin: 0 0 10px;
+  font: 700 1rem Manrope, sans-serif;
+  color: var(--text-primary);
+}
+
+.dest-highlights-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dest-highlights-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.dest-highlights-list li svg {
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+/* Distinct Safety / Weather Advisory Callout */
+.dest-advisory-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  margin: 18px 0;
+  border: 1px solid var(--advisory-info-border);
+  background: var(--advisory-info-bg);
+  color: var(--advisory-info-text);
+}
+
+.dest-advisory-callout--warning {
+  border-color: var(--advisory-warn-border);
+  background: var(--advisory-warn-bg);
+  color: var(--advisory-warn-text);
+}
+
+.dest-advisory-callout svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.dest-advisory-callout b {
+  display: block;
+  font-size: 0.88rem;
+  margin-bottom: 3px;
+}
+
+.dest-advisory-callout p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: inherit !important;
+}
+
+/* Data Saver Deferred Media & Map Placeholders */
+.data-saver-placeholder {
+  width: 100%;
+  min-height: 160px;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px dashed var(--surface-border);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.data-saver-placeholder--card {
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+  border: 0;
+  padding: 16px;
+}
+
+.data-saver-placeholder b {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.data-saver-placeholder small {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  max-width: 340px;
+  line-height: 1.45;
+}
+
+.data-saver-map-box {
+  min-height: 240px;
+  margin-bottom: 12px;
+}
+
+/* Offline Ticket Badge */
+.ticket-offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin: 12px 0;
+  background: var(--advisory-info-bg);
+  border: 1px solid var(--advisory-info-border);
+  color: var(--advisory-info-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.ticket-offline-banner svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .dest-hero {
+    aspect-ratio: 4 / 3;
+    min-height: 290px;
+  }
+  html[data-text-size="large"] .dest-hero {
+    min-height: 315px;
+  }
+  html[data-text-size="xlarge"] .dest-hero {
+    min-height: 345px;
+  }
+  .dest-hero-content {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    gap: 8px;
+  }
+  html[data-text-size="xlarge"] .dest-hero-title {
+    font-size: 1.65rem;
+  }
+  html[data-text-size="xlarge"] .dest-hero-tagline {
+    font-size: 0.85rem;
+    line-height: 1.42;
+  }
+  .dest-quick-facts {
+    grid-template-columns: 1fr;
+  }
+  .dest-secondary-gallery {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. SKELETON LOADERS (FAST PERCEIVED SPEED ON SLOW 4G)
+   -------------------------------------------------------------------------- */
+@keyframes iliShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.ili-skeleton {
+  background: linear-gradient(90deg, var(--skeleton-base) 25%, var(--skeleton-shine) 50%, var(--skeleton-base) 75%);
+  background-size: 200% 100%;
+  animation: iliShimmer 1.4s ease-in-out infinite;
+  border-radius: 10px;
+}
+
+.ili-skeleton-page {
+  padding-top: 32px;
+  padding-bottom: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ili-skeleton-eyebrow {
+  width: 140px;
+  height: 14px;
+}
+
+.ili-skeleton-title {
+  width: min(360px, 80%);
+  height: 36px;
+}
+
+.ili-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.ili-skeleton-card {
+  height: 150px;
+}
+
+.ili-skeleton-site-card {
+  pointer-events: none;
+}
+
+.ili-skeleton-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 0;
+}
+
+.ili-skeleton-card-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ili-skeleton-line-sm { width: 42%; height: 12px; }
+.ili-skeleton-line-lg { width: 82%; height: 18px; }
+.ili-skeleton-line-md { width: 65%; height: 14px; }
+
+.ili-skeleton-hero {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 380px;
+  border-radius: 16px;
+  margin-bottom: 18px;
+}
+
+.ili-skeleton-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ili-skeleton-fact {
+  height: 82px;
+}
+
+@media (max-width: 760px) {
+  .ili-skeleton-grid,
+  .ili-skeleton-facts {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. USER-SELECTABLE TEXT ENLARGEMENT (100% / 115% / 125%)
+   Cleanly scales typography without zooming Leaflet maps or breaking icons.
+   -------------------------------------------------------------------------- */
+html[data-text-size="large"] body,
+html[data-text-size="xlarge"] body {
+  font-size: calc(1rem * 1);
+  line-height: 1.55;
+}
+
+/* Scale px-authored UI text cleanly via --text-scale while excluding maps & SVGs */
+html[data-text-size="large"] :where(p, li, dt, dd, label, input, select, textarea, th, td, small),
+html[data-text-size="xlarge"] :where(p, li, dt, dd, label, input, select, textarea, th, td, small) {
+  line-height: 1.5;
+}
+
+html[data-text-size="large"] .main-nav button,
+html[data-text-size="large"] .link-btn,
+html[data-text-size="large"] .btn,
+html[data-text-size="large"] .staff-sidebar-nav button,
+html[data-text-size="large"] .staff-mobile-nav button {
+  font-size: calc(14px * var(--text-scale));
+}
+
+html[data-text-size="xlarge"] .main-nav button,
+html[data-text-size="xlarge"] .link-btn,
+html[data-text-size="xlarge"] .btn,
+html[data-text-size="xlarge"] .staff-sidebar-nav button,
+html[data-text-size="xlarge"] .staff-mobile-nav button {
+  font-size: calc(14px * var(--text-scale));
+}
+
+html[data-text-size="large"] .hero-copy > p,
+html[data-text-size="large"] .detail-copy p,
+html[data-text-size="large"] .dest-toolbar p,
+html[data-text-size="large"] .dash-header p,
+html[data-text-size="large"] .booking-record-main p,
+html[data-text-size="large"] .booking-record-main small,
+html[data-text-size="large"] .site-title,
+html[data-text-size="large"] .site-loc,
+html[data-text-size="large"] .site-meta,
+html[data-text-size="large"] .card-bottom > span,
+html[data-text-size="large"] .card-bottom button,
+html[data-text-size="large"] .ticket-left > p,
+html[data-text-size="large"] .ticket-data span,
+html[data-text-size="large"] .ticket-data b,
+html[data-text-size="large"] .booking-detail-facts span,
+html[data-text-size="large"] .booking-detail-facts b,
+html[data-text-size="large"] .table-card td,
+html[data-text-size="large"] .table-card th,
+html[data-text-size="large"] .scan-result p,
+html[data-text-size="large"] .scan-result small,
+html[data-text-size="large"] .config-note,
+html[data-text-size="large"] .report-note,
+html[data-text-size="xlarge"] .hero-copy > p,
+html[data-text-size="xlarge"] .detail-copy p,
+html[data-text-size="xlarge"] .dest-toolbar p,
+html[data-text-size="xlarge"] .dash-header p,
+html[data-text-size="xlarge"] .booking-record-main p,
+html[data-text-size="xlarge"] .booking-record-main small,
+html[data-text-size="xlarge"] .site-title,
+html[data-text-size="xlarge"] .site-loc,
+html[data-text-size="xlarge"] .site-meta,
+html[data-text-size="xlarge"] .card-bottom > span,
+html[data-text-size="xlarge"] .card-bottom button,
+html[data-text-size="xlarge"] .ticket-left > p,
+html[data-text-size="xlarge"] .ticket-data span,
+html[data-text-size="xlarge"] .ticket-data b,
+html[data-text-size="xlarge"] .booking-detail-facts span,
+html[data-text-size="xlarge"] .booking-detail-facts b,
+html[data-text-size="xlarge"] .table-card td,
+html[data-text-size="xlarge"] .table-card th,
+html[data-text-size="xlarge"] .scan-result p,
+html[data-text-size="xlarge"] .scan-result small,
+html[data-text-size="xlarge"] .config-note,
+html[data-text-size="xlarge"] .report-note {
+  font-size: calc(0.875rem * 1);
+  overflow-wrap: break-word;
+}
+
+html[data-text-size="large"] .site-title,
+html[data-text-size="xlarge"] .site-title {
+  font-size: 1.08rem;
+}
+
+html[data-text-size="large"] .hero-copy > p,
+html[data-text-size="xlarge"] .hero-copy > p {
+  font-size: 1rem;
+}
+
+/* Mobile wrapping & zero-overflow safeguards at Large / Extra Large */
+html[data-text-size="large"] .btn,
+html[data-text-size="xlarge"] .btn,
+html[data-text-size="large"] .topbar,
+html[data-text-size="xlarge"] .topbar,
+html[data-text-size="large"] .office-app-topbar,
+html[data-text-size="xlarge"] .office-app-topbar {
+  height: auto;
+  min-height: 64px;
+}
+
+html[data-text-size="large"] .btn,
+html[data-text-size="xlarge"] .btn {
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}
+
+html[data-text-size="large"] .status-tag,
+html[data-text-size="xlarge"] .status-tag,
+html[data-text-size="large"] .booking-tabs button,
+html[data-text-size="xlarge"] .booking-tabs button,
+html[data-text-size="large"] .scan-mode button,
+html[data-text-size="xlarge"] .scan-mode button {
+  white-space: normal;
+  height: auto;
+  line-height: 1.3;
+}
+
+html[data-text-size="large"] .booking-detail-head,
+html[data-text-size="xlarge"] .booking-detail-head,
+html[data-text-size="large"] .booking-detail-actions,
+html[data-text-size="xlarge"] .booking-detail-actions,
+html[data-text-size="large"] .booking-record-actions,
+html[data-text-size="xlarge"] .booking-record-actions,
+html[data-text-size="large"] .card-bottom,
+html[data-text-size="xlarge"] .card-bottom,
+html[data-text-size="large"] .scan-mode,
+html[data-text-size="xlarge"] .scan-mode,
+html[data-text-size="large"] .scan-controls,
+html[data-text-size="xlarge"] .scan-controls,
+html[data-text-size="large"] .header-actions,
+html[data-text-size="xlarge"] .header-actions,
+html[data-text-size="large"] .office-app-actions,
+html[data-text-size="xlarge"] .office-app-actions {
+  flex-wrap: wrap;
+}
+
+html[data-text-size="xlarge"] .mobile-tabs {
+  height: auto;
+  min-height: 64px;
+}
+
+html[data-text-size="xlarge"] .mobile-tabs button {
+  font-size: 0.72rem;
+  min-width: 0;
+  flex: 1;
+  padding: 4px 2px;
+}
+
+@media (max-width: 560px) {
+  .topbar {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .topbar .brand {
+    gap: 7px;
+    font-size: 16px;
+  }
+  .topbar .header-actions {
+    flex-wrap: nowrap !important;
+    gap: 6px;
+  }
+  html[data-text-size="large"] .topbar .header-actions .link-btn,
+  html[data-text-size="xlarge"] .topbar .header-actions .link-btn,
+  html[data-text-size="large"] .topbar .header-actions .header-auth-login,
+  html[data-text-size="xlarge"] .topbar .header-actions .header-auth-login {
+    font-size: 0.78rem;
+    padding: 0 10px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  html[data-text-size="xlarge"] .site-grid {
+    grid-template-columns: 1fr;
+  }
+  html[data-text-size="xlarge"] .hero h1,
+  html[data-text-size="xlarge"] .content-page > h1,
+  html[data-text-size="xlarge"] .dash-header h1 {
+    font-size: 2.15rem;
+    letter-spacing: -0.03em;
+    overflow-wrap: break-word;
+  }
+  html[data-text-size="xlarge"] .ticket-data,
+  html[data-text-size="xlarge"] .booking-detail-facts {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Keep Leaflet maps & icons strictly unscaled */
+.leaflet-container {
+  font-size: 13px !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. NIGHT MODE (WCAG AA CONTRAST ACROSS ALL PORTALS)
+   Triggered by <html class="dark"> — Light Mode stays default.
+   -------------------------------------------------------------------------- */
+html.dark {
+  color-scheme: dark;
+  --teal: #38bdf8;
+  --deep: #38bdf8;
+  --blue: #0ea5e9;
+  --navy: #0c4a6e;
+  --ink: #eef4f8;
+  --muted: #a6bac8;
+  --line: #283b4a;
+  --white: #14222d;
+  --wash: #143242;
+  --shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+  --surface-card: #13202b;
+  --surface-subtle: #192936;
+  --surface-elevated: #172734;
+  --surface-border: #2a3e4e;
+  --text-primary: #eef4f8;
+  --text-secondary: #aec2d0;
+  --accent-primary: #38bdf8;
+  --accent-bright: #56ccf2;
+  --advisory-info-bg: #112d3d;
+  --advisory-info-border: #245773;
+  --advisory-info-text: #d4effc;
+  --advisory-warn-bg: #362510;
+  --advisory-warn-border: #7c521c;
+  --advisory-warn-text: #fde2b8;
+  --skeleton-base: #1b2c38;
+  --skeleton-shine: #253b4b;
+  background: #0c161e;
+  color: #eef4f8;
+}
+
+html.dark body,
+html.dark .app-shell,
+html.dark .office-app-shell {
+  background: #0c161e;
+  color: #eef4f8;
+}
+
+/* Headers & Navigation */
+html.dark .topbar,
+html.dark .visitor-topbar,
+html.dark .office-app-topbar,
+html.dark .mobile-tabs,
+html.dark .trust-strip,
+html.dark .staff-sidebar {
+  background: #101d27;
+  border-color: #243746;
+  color: #eef4f8;
+}
+
+html.dark .main-nav {
+  background: transparent;
+}
+
+@media (max-width: 920px) {
+  html.dark .main-nav {
+    background: #101d27;
+    border-bottom: 1px solid #243746;
+  }
+}
+
+html.dark .main-nav button,
+html.dark .link-btn,
+html.dark .back-link,
+html.dark .mobile-tabs button,
+html.dark .office-app-signout {
+  color: #c2d4e0;
+}
+
+html.dark .main-nav button:hover,
+html.dark .main-nav button[aria-current="page"],
+html.dark .link-btn:hover,
+html.dark .mobile-tabs button.active,
+html.dark .office-app-signout:hover {
+  color: #56ccf2;
+}
+
+html.dark .mobile-menu,
+html.dark .office-app-menu,
+html.dark .profile-nav-btn,
+html.dark .office-notifications-trigger {
+  background: #182a37;
+  border-color: #2a3e4e;
+  color: #e4f0f7;
+}
+
+html.dark .staff-sidebar-nav button,
+html.dark .staff-mobile-nav button {
+  color: #c8dae6;
+  background: transparent;
+}
+
+html.dark .staff-sidebar-nav button:hover,
+html.dark .staff-mobile-nav button:hover {
+  background: #192b38;
+  color: #ffffff;
+}
+
+html.dark .staff-sidebar-nav button.active,
+html.dark .staff-mobile-nav button.active {
+  background: #0c4a6e;
+  color: #ffffff;
+}
+
+html.dark .staff-mobile-nav {
+  background: #101d27;
+  border-bottom: 1px solid #243746;
+}
+
+/* Primary surfaces, cards, panels, dialogs */
+html.dark .site-card,
+html.dark .booking-card,
+html.dark .empty-card,
+html.dark .booking-record,
+html.dark .booking-detail-card,
+html.dark .ticket-card,
+html.dark .account-card,
+html.dark .role-preview,
+html.dark .chart-card,
+html.dark .activity-card,
+html.dark .table-card,
+html.dark .scan-card,
+html.dark .scan-result-card,
+html.dark .arrivals-card,
+html.dark .schedule-card,
+html.dark .form-card,
+html.dark .qr-preview,
+html.dark .review-overview,
+html.dark .review-card,
+html.dark .how-page-grid article,
+html.dark .visitor-guide-task,
+html.dark .visitor-guide-progress,
+html.dark .visitor-flow-card,
+html.dark .visitor-flow-summary,
+html.dark .visitor-payment-card,
+html.dark .visitor-payment-summary,
+html.dark .visitor-confirmation-card,
+html.dark .visitor-receipt,
+html.dark .locator-selected,
+html.dark .occupancy-panel,
+html.dark .activity-audit-card,
+html.dark .activity-audit-metrics article,
+html.dark .activity-audit-drawer,
+html.dark .auth-page-card,
+html.dark .modal,
+html.dark .office-notifications-panel,
+html.dark .staff-metrics > div,
+html.dark .stats-grid > div,
+html.dark .search-panel,
+html.dark .floating-card,
+html.dark .duty-context,
+html.dark .staff-panel,
+html.dark .visitor-planning-banner,
+html.dark .visitor-planning-action,
+html.dark .visitor-overview-card,
+html.dark .visitor-upcoming-booking,
+html.dark .visitor-update,
+html.dark .visitor-announcement-filters,
+html.dark .visitor-announcement-card,
+html.dark .visitor-announcement-reading,
+html.dark .occupancy-alternatives,
+html.dark .occupancy-alternative {
+  background: #13202b;
+  border-color: #283b4a;
+  color: #eef4f8;
+}
+
+html.dark .visitor-planning-banner,
+html.dark .visitor-planning-top {
+  background: linear-gradient(118deg, #102432 0%, #132c3b 55%, #0e222e 100%);
+  border-color: #264254;
+  color: #eef4f8;
+}
+
+html.dark .visitor-planning-top::after {
+  background: linear-gradient(130deg, rgba(14, 116, 144, 0.24), rgba(56, 189, 248, 0.14));
+}
+
+html.dark .visitor-planning-intro h2 {
+  color: #f3f8fb;
+}
+
+html.dark .visitor-planning-intro p {
+  color: #b8ccd9;
+}
+
+html.dark .visitor-refresh {
+  background: #182936;
+  border-color: #304759;
+  color: #cfe0ec;
+}
+
+html.dark .visitor-planning-action:hover {
+  background: #192d3b;
+  border-color: #38bdf8;
+}
+
+html.dark .visitor-planning-action small,
+html.dark .visitor-overview-heading p,
+html.dark .visitor-update-copy > span,
+html.dark .visitor-announcement-preview,
+html.dark .visitor-announcement-body {
+  color: #c2d4e0;
+}
+
+html.dark .visitor-announcement-audience,
+html.dark .visitor-upcoming-empty,
+html.dark .visitor-updates-empty {
+  background: #192936;
+  border-color: #2a3e4e;
+  color: #d6e6f2;
+}
+
+html.dark .how-section {
+  background: #101c26;
+}
+
+/* Subtle / nested containers */
+html.dark .fee-table > div:first-child,
+html.dark .table-card th,
+html.dark .activity-audit-table th,
+html.dark .party-count,
+html.dark .walk-fee,
+html.dark .modal-context,
+html.dark .modal-total,
+html.dark .integration-note,
+html.dark .staff-login-note,
+html.dark .camera-placeholder,
+html.dark .audit-note,
+html.dark .review-snippet,
+html.dark .locator-mode-summary,
+html.dark .locator-selected-facts > div,
+html.dark .visitor-capacity-info,
+html.dark .visitor-payment-account,
+html.dark .completed-visit-details,
+html.dark .staff-account-details > div,
+html.dark .activity-change-detail,
+html.dark .empty-inline {
+  background: #192936;
+  border-color: #2a3e4e;
+  color: #dce9f2;
+}
+
+html.dark .table-card td,
+html.dark .activity-audit-table td,
+html.dark .fee-table > div,
+html.dark .activity-row,
+html.dark .arrival-row,
+html.dark .schedule-row,
+html.dark .counter-row,
+html.dark .card-bottom,
+html.dark .schedule-head {
+  border-color: #243746;
+  color: #e4eef5;
+}
+
+/* Typography contrast fixes in Night Mode */
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark h4,
+html.dark strong,
+html.dark b,
+html.dark .site-title,
+html.dark .card-bottom > span b,
+html.dark .price-intro b,
+html.dark .ticket-data b,
+html.dark .booking-detail-facts b {
+  color: #f3f8fb;
+}
+
+html.dark p,
+html.dark small,
+html.dark dt,
+html.dark .site-loc,
+html.dark .site-meta,
+html.dark .card-bottom > span,
+html.dark .booking-record-main p,
+html.dark .booking-record-main small,
+html.dark .ticket-left > p,
+html.dark .ticket-data span,
+html.dark .config-note,
+html.dark .report-note,
+html.dark .field-hint,
+html.dark .trust-strip,
+html.dark .strip-location,
+html.dark .destination-photo-credit,
+html.dark .locator-note,
+html.dark .destination-map-note {
+  color: #aec2d0;
+}
+
+/* Buttons & Controls in Night Mode */
+html.dark .btn-primary {
+  background: linear-gradient(105deg, #0284c7, #0ea5e9);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+html.dark .btn-outline,
+html.dark .filter-pill,
+html.dark .scan-mode button,
+html.dark .date-option,
+html.dark .slot-option,
+html.dark .payment-option,
+html.dark .booking-tabs button,
+html.dark .locator-modebar button,
+html.dark .locator-toolbar button,
+html.dark .locator-mobile-switch button,
+html.dark .locator-list button,
+html.dark .counter button,
+html.dark .activity-audit-clear,
+html.dark .activity-audit-detail,
+html.dark .activity-audit-pagination button,
+html.dark .visitor-payment-option {
+  background: #182936;
+  border-color: #304759;
+  color: #e8f2f8;
+}
+
+html.dark .btn-outline:hover,
+html.dark .filter-pill:hover,
+html.dark .locator-list button:hover,
+html.dark .booking-tabs button:hover {
+  background: #203647;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+html.dark .filter-pill.active,
+html.dark .scan-mode button.selected,
+html.dark .date-option.selected,
+html.dark .booking-tabs button.active,
+html.dark .locator-modebar button[aria-pressed="true"],
+html.dark .locator-toolbar button[aria-pressed="true"],
+html.dark .locator-mobile-switch button[aria-pressed="true"],
+html.dark .locator-list button.selected,
+html.dark .visitor-payment-option.selected {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+html.dark .slot-option.selected {
+  background: #14364a;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+html.dark .btn-quiet,
+html.dark .modal-close {
+  background: #1c303f;
+  color: #dce9f2;
+}
+
+html.dark .site-save-btn {
+  background: rgba(16, 29, 39, 0.88);
+  color: #eef4f8;
+}
+
+html.dark .site-save-btn.saved {
+  color: #fb7185;
+}
+
+/* Inputs, Selects, Textareas, Placeholders (WCAG AA readable) */
+html.dark .destination-search,
+html.dark .destination-category-filter,
+html.dark .booking-search,
+html.dark .activity-audit-search {
+  background: #0f1b24;
+  border-color: #31485a;
+  color: #a6bac8;
+}
+
+html.dark .destination-search input,
+html.dark .destination-category-filter select,
+html.dark .booking-search input,
+html.dark .activity-audit-search input,
+html.dark .search-field input,
+html.dark .search-field select {
+  background: transparent;
+  border: 0;
+  color: #f0f6fa;
+}
+
+html.dark .destination-search input:focus,
+html.dark .destination-category-filter select:focus,
+html.dark .booking-search input:focus,
+html.dark .activity-audit-search input:focus,
+html.dark .search-field input:focus,
+html.dark .search-field select:focus {
+  box-shadow: none;
+}
+
+html.dark .destination-search:focus-within,
+html.dark .destination-category-filter:focus-within,
+html.dark .booking-search:focus-within,
+html.dark .activity-audit-search:focus-within {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea,
+html.dark .activity-audit-filters select,
+html.dark .activity-audit-filters input,
+html.dark .header-actions select,
+html.dark .visitor-announcement-filters select {
+  background: #0f1b24;
+  border-color: #31485a;
+  color: #f0f6fa;
+}
+
+html.dark .destination-search input,
+html.dark .destination-category-filter select,
+html.dark .booking-search input,
+html.dark .activity-audit-search input,
+html.dark .search-field input,
+html.dark .search-field select {
+  background: transparent;
+  border-color: transparent;
+}
+
+html.dark option {
+  background: #0f1b24;
+  color: #f0f6fa;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8ba4b5;
+  opacity: 1;
+}
+
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+}
+
+html.dark label,
+html.dark legend {
+  color: #d7e5ef;
+}
+
+/* Badges, Status Tags, Banners & Charts in Night Mode */
+html.dark .status-tag,
+html.dark .role-pill,
+html.dark .online-badge,
+html.dark .crowd-badge,
+html.dark .office-app-role {
+  background: #1c3140;
+  border-color: #2f4a5d;
+  color: #d6ebf7;
+}
+
+html.dark .status-tag.paid,
+html.dark .completed-ticket-badge {
+  background: #113b2d;
+  color: #7ee7be;
+}
+
+html.dark .status-tag.status-tag-danger {
+  background: #461b1c;
+  color: #fca5a5;
+}
+
+html.dark .connection-banner,
+html.dark .office-app-error,
+html.dark .hold-banner,
+html.dark .closure-notice {
+  background: #362510;
+  border-color: #7c521c;
+  color: #fde2b8;
+}
+
+html.dark .admin-cancelled-notice,
+html.dark .scan-cancelled-banner,
+html.dark .form-error,
+html.dark .activity-audit-error {
+  background: #3d181a;
+  border-color: #8f2d32;
+  color: #fecaca;
+}
+
+html.dark .bar-chart {
+  border-bottom-color: #2c4152;
+  background: repeating-linear-gradient(to bottom, transparent 0 41px, #1e3140 42px);
+}
+
+html.dark .bar {
+  background: #275873;
+}
+
+html.dark .heat-row > i,
+html.dark .rating-bars i {
+  background: #1f3342;
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background: #13202b;
+  color: #eef4f8;
+}
+
+html.dark .leaflet-popup-content button {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+html.dark .footer {
+  background: #091219;
+  border-top: 1px solid #1e303e;
+}
+
+html.dark .toast {
+  background: #1b3648;
+  color: #f4f9fc;
+  border: 1px solid #30556e;
+}
+
+/* ==========================================================================
+   6. CRITICAL QR SCANNER & E-TICKET SAFEGUARD (NEVER INVERT IN NIGHT MODE!)
+   Every QR container stays strictly pure white (#FFFFFF) with dark modules
+   and generous quiet-zone padding in both Light and Night Mode.
+   ========================================================================== */
+.ticket-qr,
+.qr-white-surface,
+.visitor-demo-qr,
+.demo-qr-preview,
+.qr-preview .ticket-qr {
+  background: #ffffff !important;
+  color: #123047 !important;
+  border-radius: 14px;
+  padding: 18px !important;
+}
+
+html.dark .ticket-qr,
+html.dark .qr-white-surface,
+html.dark .visitor-demo-qr,
+html.dark .demo-qr-preview,
+html.dark .qr-preview .ticket-qr {
+  background: #ffffff !important;
+  color: #123047 !important;
+  border: 2px solid #e2ecf2 !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .ticket-qr small,
+html.dark .ticket-qr p,
+html.dark .ticket-qr strong,
+html.dark .visitor-demo-qr small,
+html.dark .visitor-demo-qr strong,
+html.dark .demo-qr-preview small,
+html.dark .demo-qr-preview strong {
+  color: #1b2935 !important;
+}
+
+html.dark .ticket-qr .btn-outline {
+  background: #ffffff !important;
+  color: #123047 !important;
+  border-color: #9cb2bf !important;
+}
+
+.ticket-qr-code,
+.qr-white-surface svg,
+.visitor-demo-qr svg,
+.demo-qr-preview svg {
+  background: #ffffff !important;
+  padding: 10px;
+  border-radius: 8px;
+  max-width: 100%;
+  height: auto;
+  filter: none !important;
+}

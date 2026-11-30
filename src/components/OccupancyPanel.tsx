@@ -151,7 +151,7 @@ export default function OccupancyPanel({ site, sites, onOpen, onBook, onBookingA
               const level = utilizationPercent >= 85 ? 'Critical' : utilizationPercent >= 70 ? 'Moderate' : 'Available';
               const cover = item.images.find((image) => image.image_role === 'cover') ?? item.images[0];
               return <article className="occupancy-alternative" key={item.id} role="group" aria-roledescription="slide" aria-hidden={index !== activeIndex} aria-label={`${item.name}, ${index + 1} of ${recommendations.length}`}>
-                {cover ? <img src={cover.public_url} alt={cover.alt_text || item.name} draggable={false}/> : <div className="occupancy-alternative-image-placeholder" aria-hidden="true"><CalendarDays size={28}/></div>}
+                {cover ? <img src={cover.public_url} alt={cover.alt_text || item.name} draggable={false} loading="lazy" decoding="async"/> : <div className="occupancy-alternative-image-placeholder" aria-hidden="true"><CalendarDays size={28}/></div>}
                 <div className="occupancy-alternative-details">
                   <div className="occupancy-alternative-title"><b>{item.name}</b><span className="occupancy-alternative-status">{level}{status.basis === 'estimate' ? ' · Provisional estimate' : ''}</span></div>
                   <small className="occupancy-alternative-location">{item.address || 'Iligan City'}</small>

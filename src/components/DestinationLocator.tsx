@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CalendarDays, Clock3, Layers, Map as MapIcon, MapPin, RefreshCw, Users } from 'lucide-react';
+import { CalendarDays, Clock3, Layers, Map as MapIcon, MapPin, RefreshCw, Users, Wifi } from 'lucide-react';
 import { capacityStatus, formatCapacityPercent, isScheduledOpen, operatingStatus } from '../lib/capacity';
 import type { LiveOccupancy, Site, SiteCapacityForDate, Slot } from '../lib/iliguide';
 import { useLiveCapacity } from '../lib/useLiveCapacity';
 import { usePlannedCapacity } from '../lib/usePlannedCapacity';
+import { useDisplayPreferences } from './DisplayPreferencesContext';
 import OccupancyPanel from './OccupancyPanel';
 import './DestinationMap.css';
 import './DestinationLocator.css';
@@ -73,11 +74,14 @@ function levelName(level: MapLevel) {
 }
 
 export default function DestinationLocator({ sites, audience = 'visitor', openSite, bookSite, visitDate: controlledDate, setVisitDate: setControlledDate, visitorCount: controlledCount, setVisitorCount: setControlledCount }: Props) {
+  const { dataSaver } = useDisplayPreferences();
+  const [mapUnlocked, setMapUnlocked] = useState(false);
+  const deferTiles = dataSaver && !mapUnlocked;
   const mappedSites = useMemo(() => sites.filter((site) => site.status === 'published' && located(site)), [sites]);
   const [selectedId, setSelectedId] = useState('');
   const [mode, setMode] = useState<Mode>('live');
   const [heatMode, setHeatMode] = useState(true);
-  const [baseMap, setBaseMap] = useState<'street' | 'satellite'>('satellite');
+  const [baseMap, setBaseMap] = useState<'street' | 'satellite'>(dataSaver ? 'street' : 'satellite');
   const [mobileView, setMobileView] = useState<'map' | 'details'>('map');
   const [selectedSlot, setSelectedSlot] = useState('any');
   const [localDate, setLocalDate] = useState(todayManila);
@@ -117,7 +121,7 @@ export default function DestinationLocator({ sites, audience = 'visitor', openSi
   const selected = visibleSites.find((site) => site.id === selectedId) ?? visibleSites[0];
 
   useEffect(() => {
-    if (!mapNode.current || !mappedSites.length) return;
+    if (deferTiles || !mapNode.current || !mappedSites.length) return;
     const map = L.map(mapNode.current, { scrollWheelZoom: false });
     const attribution = 'Tiles &copy; Esri, HERE, Garmin, Intermap, increment P Corp., GEBCO, USGS, FAO, NPS, NRCAN, GeoBase, IGN, Kadaster, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), (c) OpenStreetMap contributors, and the GIS User Community';
     const street = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution });
@@ -132,7 +136,7 @@ export default function DestinationLocator({ sites, audience = 'visitor', openSi
     tileLayersRef.current = { street, satellite };
     const resize = window.setTimeout(() => map.invalidateSize(), 100);
     return () => { window.clearTimeout(resize); map.remove(); mapRef.current = null; layersRef.current = null; tileLayersRef.current = null; };
-  }, [mappedSites]);
+  }, [deferTiles, mappedSites]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -140,7 +144,7 @@ export default function DestinationLocator({ sites, audience = 'visitor', openSi
     if (!map || !layers) return;
     Object.values(layers).forEach((layer) => { if (map.hasLayer(layer)) map.removeLayer(layer); });
     layers[baseMap].addTo(map);
-  }, [baseMap, mappedSites]);
+  }, [baseMap, deferTiles, mappedSites]);
 
   useEffect(() => {
     const layers = layersRef.current;
@@ -180,7 +184,7 @@ export default function DestinationLocator({ sites, audience = 'visitor', openSi
       }
       marker.bindPopup(popup).on('click', () => { setSelectedId(site.id); setMobileView('details'); });
     });
-  }, [visibleSites, statusById, feed.rows, heatMode, mode, selected?.id, groupSize, visitDate, audience]);
+  }, [visibleSites, statusById, feed.rows, heatMode, mode, selected?.id, groupSize, visitDate, audience, deferTiles]);
 
   useEffect(() => {
     if (selected) mapRef.current?.panTo([selected.latitude!, selected.longitude!], { animate: true });
@@ -229,14 +233,21 @@ export default function DestinationLocator({ sites, audience = 'visitor', openSi
         </div>}
         <div className="locator-toolbar"><div role="group" aria-label="Map style"><button aria-pressed={baseMap === 'street'} onClick={() => setBaseMap('street')}><MapIcon size={15}/> Street</button><button aria-pressed={baseMap === 'satellite'} onClick={() => setBaseMap('satellite')}><Layers size={15}/> Satellite</button></div><div role="group" aria-label="Capacity overlay"><button aria-pressed={heatMode} onClick={() => setHeatMode(true)}>Heat zones</button><button aria-pressed={!heatMode} onClick={() => setHeatMode(false)}>Markers only</button><button onClick={() => void feed.refresh()} aria-label="Refresh capacity map"><RefreshCw size={15}/></button></div></div>
         <div className={`locator-sync locator-sync-${feed.realtimeState}`} role="status"><span className="locator-sync-dot"/>{realtimeLabel}{feed.updatedAt && <span>Last successful sync {new Intl.DateTimeFormat('en-PH', { timeStyle: 'short', timeZone: 'Asia/Manila' }).format(new Date(feed.updatedAt))}</span>}</div>
-        <div className="locator-map" ref={mapNode} role="application" aria-label={`Interactive destination ${mode === 'live' ? 'live occupancy' : 'planned visit availability'} map`}/>
+        {deferTiles
+          ? <div className="data-saver-placeholder data-saver-map-box">
+              <Wifi size={22} aria-hidden="true"/>
+              <b>Capacity map tiles paused (Data Saver)</b>
+              <small>Live visitor counts remain available in the destination list. Tap below to load interactive map tiles.</small>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setMapUnlocked(true)}>Load map tiles</button>
+            </div>
+          : <div className="locator-map" ref={mapNode} role="application" aria-label={`Interactive destination ${mode === 'live' ? 'live occupancy' : 'planned visit availability'} map`}/>}
         <div className="locator-legend" aria-label="Capacity status legend"><b>{mode === 'live' ? 'Visitors inside · marker shows count' : 'Booking availability'}</b>{[['available', 'Available'], ['moderate', 'Moderate'], ['critical', 'Critical'], ['full', 'Full'], ['unavailable', 'Unavailable'], ['unknown', 'Unknown']].map(([level, label]) => <span key={level}><i className={`map-legend-level map-legend-${level}`}/>{label}</span>)}</div>
         <p className="locator-note">{mode === 'live' ? 'Live count uses recorded check-ins minus check-outs. Check-ins and check-outs today update each destination as attendance is recorded; future reservations are excluded.' : `Availability uses open booking slots and the selected group size for ${visitDate}. A destination without verified capacity remains unknown.`} {feed.state === 'stale' || planned.state === 'stale' ? 'Live update delayed; showing the last successful data.' : feed.state === 'unavailable' || (mode === 'planned' && planned.state === 'unavailable') ? 'Capacity data unavailable.' : ''}{formattedUpdate !== 'Unavailable' ? ` Updated ${formattedUpdate}.` : ''}</p>
         {sites.some((site) => site.status === 'published' && !located(site)) && <p className="locator-note">Some destinations have no recorded coordinates and are omitted from the map.</p>}
       </div><div className={`locator-details${mobileView === 'map' ? ' locator-mobile-hidden' : ''}`}>
         {visibleSites.length === 0 ? <div className="empty-inline">No destinations match these filters.</div> : <div className="locator-list" aria-label="Mapped destinations">{visibleSites.map((site) => { const status = statusById[site.id]; const live = feed.rows[site.id]; return <button key={site.id} className={site.id === selected?.id ? 'selected' : ''} onClick={() => { setSelectedId(site.id); mapRef.current?.panTo([site.latitude!, site.longitude!]); }}><span className={`map-legend-level map-legend-${status.level}`}/><span><b>{site.name}</b><small>{mode === 'live' ? `${status.count?.toLocaleString() ?? '—'} inside · ${live?.arrivals_today.toLocaleString() ?? '—'} check-ins · ${live?.departures_today.toLocaleString() ?? '—'} check-outs today` : `${status.label}${status.percent != null ? ` · ${formatCapacityPercent(status.percent)}` : ''}`}</small></span></button>; })}</div>}
         {selected && selectedStatus && <article className="locator-selected">
-          {selected.images[0] && <img src={selected.images.find((image) => image.image_role === 'cover')?.public_url ?? selected.images[0].public_url} alt={selected.images.find((image) => image.image_role === 'cover')?.alt_text || selected.name}/>}
+          {selected.images[0] && !dataSaver && <img src={selected.images.find((image) => image.image_role === 'cover')?.public_url ?? selected.images[0].public_url} alt={selected.images.find((image) => image.image_role === 'cover')?.alt_text || selected.name} loading="lazy" decoding="async"/>}
           <div className="locator-selected-heading"><div><small>{selected.category} · {selected.address || 'Iligan City'}</small><h2>{selected.name}</h2></div><span className={`locator-status locator-status-${selectedStatus.level}`}>{selectedStatus.label}</span></div>
           <div className="locator-selected-facts">
             {mode === 'live' ? <><div><small>Visitors currently inside</small><b>{selectedStatus.count?.toLocaleString() ?? '—'}</b></div><div><small>Check-ins today</small><b>{selectedOccupancy?.arrivals_today.toLocaleString() ?? '—'}</b></div><div><small>Check-outs today</small><b>{selectedOccupancy?.departures_today.toLocaleString() ?? '—'}</b></div><div><small>Remaining physical capacity</small><b>{selectedStatus.spaces?.toLocaleString() ?? 'Unknown'}</b></div></>

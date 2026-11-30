@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertTriangle, ArrowDownToLine, ArrowRight, BadgeCheck, CalendarDays, Camera, Clock3, Compass, Heart, LogOut, Pencil, Receipt, Search, ShieldCheck, Ticket as TicketIcon, Trash2, UserRound, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownToLine, ArrowRight, BadgeCheck, CalendarDays, Camera, Clock3, Compass, Heart, LogOut, Pencil, Receipt, Search, ShieldCheck, Ticket as TicketIcon, Trash2, UserRound, WifiOff, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { db, dateLabel, invokeFunction, isValidOptionalPhone, loadOwnBookings, money, timeLabel, timestampTimeLabel, type Booking, type Profile, type Site, type Ticket, type TravelerProfile } from '../lib/iliguide';
 import { supabase } from '../lib/supabase';
@@ -11,6 +11,8 @@ import { canIssueVisitorTicket } from '../lib/visitorPlanning';
 import { useSilentLoad } from '../lib/useSilentLoad';
 import { getAuthOrigin } from '../lib/authRedirect';
 import { formatCancellationDetail, isAdminCancelledBooking } from '../lib/adminCancellation';
+import { listCachedTickets, removeCachedTicket, saveCachedTicket, type CachedTicketRecord } from '../lib/offlineCache';
+import { formatWeakNetworkError, withNetworkTimeout } from '../lib/networkSafety';
 import { ReviewComposer, type ReviewRow } from './ReviewPages';
 
 
@@ -62,7 +64,16 @@ export function VisitorPages(props: Props) {
   const [ownReviews, setOwnReviews] = useState<ReviewRow[]>([]);
   const [reviewRefresh, setReviewRefresh] = useState(0);
   const [reviewBooking, setReviewBooking] = useState<{ booking: Booking; review?: ReviewRow } | null>(null);
-  const displayBooking = props.booking ? bookings.find((item) => item.booking_id === props.booking?.booking_id) ?? props.booking : null;
+  const [cachedTickets, setCachedTickets] = useState<CachedTicketRecord[]>(() => listCachedTickets(props.user?.id, typeof window !== 'undefined' ? window.localStorage : null));
+  const [selectedOfflineTicket, setSelectedOfflineTicket] = useState<CachedTicketRecord | null>(null);
+  const displayBooking = props.booking
+    ? bookings.find((item) => item.booking_id === props.booking?.booking_id) ?? props.booking
+    : selectedOfflineTicket?.booking ?? null;
+  const activeTicketToRender = props.ticket ?? selectedOfflineTicket?.ticket ?? null;
+
+  useEffect(() => {
+    setCachedTickets(listCachedTickets(props.user?.id, typeof window !== 'undefined' ? window.localStorage : null));
+  }, [props.user?.id, props.ticket?.token, bookingsReloadKey]);
 
   useEffect(() => {
     if (previousBookingScope.current !== bookingScope) {
@@ -72,8 +83,18 @@ export function VisitorPages(props: Props) {
     if (!props.user || !props.configured) { setBookings([]); finishLoading(); return; }
     let active = true;
     void loadOwnBookings()
-      .then((rows) => { if (active) setBookings(rows); })
-      .catch((error) => { if (active) props.notify(error instanceof Error ? error.message : 'Could not load bookings.'); })
+      .then((rows) => {
+        if (!active) return;
+        setBookings(rows);
+        // Remove cached tickets for bookings that are now cancelled or completed
+        for (const row of rows) {
+          if (row.booking_status !== 'confirmed') {
+            removeCachedTicket(props.user?.id, row.booking_id, window.localStorage);
+          }
+        }
+        setCachedTickets(listCachedTickets(props.user?.id, window.localStorage));
+      })
+      .catch((error) => { if (active) props.notify(formatWeakNetworkError(error, 'Could not load bookings.')); })
       .finally(() => { if (active) finishLoading(); });
     return () => { active = false; };
   }, [bookingScope, props.user?.id, props.configured, props.booking?.booking_status, bookingsReloadKey, finishLoading]);
@@ -122,11 +143,15 @@ export function VisitorPages(props: Props) {
     cancelLockRef.current = true;
     setActionBusy(true);
     try {
-      const { data: requestId, error } = await db().rpc('request_cancellation', {
-        p_booking_id: booking.booking_id,
-        p_guest_access_token: token || null,
-        p_reason: reason,
-      });
+      const { data: requestId, error } = await withNetworkTimeout(
+        db().rpc('request_cancellation', {
+          p_booking_id: booking.booking_id,
+          p_guest_access_token: token || null,
+          p_reason: reason,
+        }),
+        15_000,
+        'Submitting your cancellation request timed out on slow mobile data. Tap to retry.',
+      );
       if (error) throw error;
       if (requestId && booking.visitor_email) void invokeFunction('send-booking-email', {
         booking_reference: booking.booking_reference,
@@ -142,7 +167,7 @@ export function VisitorPages(props: Props) {
       });
       setBookingsReloadKey((current) => current + 1);
     } catch (error) {
-      props.notify(error instanceof Error ? error.message : 'Could not submit the cancellation request.');
+      props.notify(formatWeakNetworkError(error, 'Could not submit the cancellation request.'));
     } finally { cancelLockRef.current = false; setActionBusy(false); }
   };
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
@@ -171,7 +196,12 @@ export function VisitorPages(props: Props) {
       cancellationReason={cancellationReasons[displayBooking.booking_id] ?? ''}
       setCancellationReason={(value) => setReasonForBooking(displayBooking.booking_id, value)}
       onCancel={() => void requestCancel(displayBooking, props.guestAccessToken)} cancelBusy={actionBusy}/>}
-    {props.page === 'Tickets' && props.ticket && displayBooking && <TicketView booking={displayBooking} ticket={props.ticket} userId={props.user?.id ?? null} configured={props.configured} notify={props.notify} onConfirmation={props.onConfirmation} onBrowseAlternatives={props.onBrowseAlternatives}/>}
+    {props.page === 'Tickets' && activeTicketToRender && displayBooking && <TicketView booking={displayBooking} ticket={activeTicketToRender} userId={props.user?.id ?? null} configured={props.configured} notify={props.notify} onConfirmation={props.onConfirmation} onBrowseAlternatives={props.onBrowseAlternatives}/>}
+    {props.page === 'Tickets' && !activeTicketToRender && cachedTickets.length > 0 && <section className="schedule-card" aria-label="Saved offline tickets">
+      <div className="schedule-head"><span><small>OFFLINE GATE ACCESS</small><h3>Saved QR tickets on this device</h3></span><TicketIcon size={18}/></div>
+      <p className="field-hint">Open any saved confirmed ticket immediately even with weak or no mobile data at the entrance gate.</p>
+      <div className="staff-quick">{cachedTickets.map((entry) => <button key={entry.booking.booking_id} type="button" className="btn btn-primary btn-sm" onClick={() => setSelectedOfflineTicket(entry)}><TicketIcon size={15}/> {entry.booking.site_name} · {entry.booking.booking_reference}</button>)}</div>
+    </section>}
     <div className="bookings-list-heading"><h2>{props.reviewOnly ? 'Completed visits' : 'My bookings'}</h2><span>{loading ? 'Loading…' : props.reviewOnly ? reviewBookings.length + ' visits' : bookings.length + ' records'}</span></div>
     {!props.user && <div className="empty-card"><UserRound size={30}/><h3>{props.reviewOnly ? 'Sign in to review completed visits' : 'Sign in to see your bookings'}</h3><p>Reservations are linked to your visitor account.</p><button className="btn btn-primary" onClick={props.onLogin}>Sign in <ArrowRight size={15}/></button></div>}
     {props.user && !bookings.length && !loading && <div className="empty-card"><CalendarDays size={30}/><h3>{props.reviewOnly ? 'No completed visits to review yet' : 'No bookings on this account'}</h3><p>{props.reviewOnly ? 'After a destination records your visit as completed, it will appear here.' : 'When you book while signed in, the current reservation will appear here.'}</p></div>}
@@ -268,15 +298,34 @@ type TicketAttendance = { visitor_count: number; entered_count: number; exited_c
 function TicketView({ booking, ticket, userId, configured, notify, onConfirmation, onBrowseAlternatives }: { booking: Booking; ticket: Ticket; userId: string | null; configured: boolean; notify: (message: string) => void; onConfirmation: (reference: string) => void; onBrowseAlternatives: () => void }) {
   const [attendance, setAttendance] = useState<TicketAttendance | null>(null);
   const [attendanceLoaded, setAttendanceLoaded] = useState(false);
+  const [offlineFallback, setOfflineFallback] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
+  useEffect(() => {
+    if (userId && booking.booking_status === 'confirmed' && ticket.token) {
+      saveCachedTicket(userId, booking, ticket, window.localStorage);
+    }
+  }, [booking, ticket, userId]);
   useEffect(() => {
     if (!userId || !configured) return;
     let active = true;
     const refresh = async () => {
-      const { data, error } = await db().rpc('visitor_booking_attendance', { p_booking_id: booking.booking_id });
-      if (!active) return;
-      if (error) { setAttendance(null); setAttendanceLoaded(false); return; }
-      setAttendance((Array.isArray(data) ? data[0] : data) as TicketAttendance | null);
-      setAttendanceLoaded(true);
+      try {
+        const { data, error } = await withNetworkTimeout(
+          db().rpc('visitor_booking_attendance', { p_booking_id: booking.booking_id }),
+          10_000,
+          'Attendance check timed out.',
+        );
+        if (!active) return;
+        if (error) { setOfflineFallback(true); return; }
+        const row = (Array.isArray(data) ? data[0] : data) as TicketAttendance | null;
+        setAttendance(row);
+        setAttendanceLoaded(true);
+        setOfflineFallback(false);
+        if (row && row.booking_status !== 'confirmed') {
+          removeCachedTicket(userId, booking.booking_id, window.localStorage);
+        }
+      } catch {
+        if (active) setOfflineFallback(true);
+      }
     };
     const channel = db().channel(`visitor-ticket-attendance-${booking.booking_id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, (event) => {
@@ -399,13 +448,14 @@ function TicketView({ booking, ticket, userId, configured, notify, onConfirmatio
   </article>;
   return <article className="ticket-card ticket-card-live"><div className="ticket-left"><span className={isExitOnly ? 'status-tag paid' : booking.payment_status === 'paid' ? 'status-tag paid' : 'status-tag'}>{isExitOnly ? 'CHECKED IN' : booking.payment_status === 'not_required' ? 'CONFIRMED' : booking.manual_payment_mode === 'demo' ? 'DEMO PAID · CONFIRMED' : 'PAID · CONFIRMED'}</span><h2>{booking.site_name}</h2>
     <p>{isExitOnly ? 'Ticket purpose: Exit only. Your entry has been successfully recorded. Present this ticket to the gatekeeper when leaving the destination.' : 'Present this QR code to the gatekeeper when you arrive.'}</p><div className="ticket-divider"/>
+    {offlineFallback && <div className="ticket-offline-banner" role="status"><WifiOff size={16} aria-hidden="true"/><span>Offline QR copy ready for gate entry · Live attendance refreshes automatically when signal returns.</span></div>}
     {attendanceState && <section className={`ticket-attendance ticket-attendance-${attendanceState.tone}`} aria-live="polite"><b>{attendanceState.label}</b><span>{attendance?.entered_count} admitted · {attendance?.active_count} inside · {Math.max(0, (attendance?.visitor_count ?? 0) - (attendance?.entered_count ?? 0))} awaiting entry · {attendance?.exited_count} exited</span>{attendance?.entered_at && <small>First entry · {timestampTimeLabel(attendance.entered_at)}</small>}{attendance?.exited_at && <small>Latest exit · {timestampTimeLabel(attendance.exited_at)}</small>}</section>}
     <div className="ticket-data"><span>BOOKING REFERENCE<b>{booking.booking_reference}</b></span><span>VISITOR NAME<b>{ticket.booking.visitor_name}</b></span>
       <span>VISITOR COUNT<b>{ticket.booking.visitor_count}</b></span><span>VISIT DATE<b>{dateLabel(ticket.booking.slot_date)}</b></span>
       <span>{booking.payment_status === 'not_required' ? 'ESTIMATED FEE' : 'ADMISSION'}<b>{money(ticket.booking.total_amount)}</b></span></div></div>
-    <div className="ticket-qr">{!attendanceLoaded ? <p role="status">Verifying ticket status…</p> : <><QRCodeSVG className="ticket-qr-code" value={ticket.token} size={256} level="H" includeMargin aria-label="Secure Iliguide entry ticket QR code"/>
+    <div className="ticket-qr qr-white-surface"><QRCodeSVG className="ticket-qr-code" value={ticket.token} size={256} level="H" bgColor="#FFFFFF" fgColor="#123047" includeMargin aria-label="Secure Iliguide entry ticket QR code"/>
       <small>{isExitOnly ? 'This ticket is valid for check-out only.' : 'This private QR code contains an opaque signed ticket token, not visitor contact information.'}</small>
-      <button className="btn btn-outline" onClick={download}><ArrowDownToLine size={15}/> Export booking</button></>}</div></article>;
+      <button type="button" className="btn btn-outline" onClick={download}><ArrowDownToLine size={15}/> Export booking</button></div></article>;
 }
 
 function ticketAttendanceLabel(state: TicketAttendance) {

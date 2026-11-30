@@ -14,6 +14,7 @@ type EventRow = {
 };
 type Period = 'today' | '7' | '30' | 'custom';
 const PAGE_SIZE = 20;
+const ACTIVITY_LOG_COLUMNS = 'event_key,created_at,event_type,categories,destination,destination_ids,actor,actor_role,booking_reference,successful,changes';
 const categories = ['Booking', 'Attendance', 'Payment', 'Carrying capacity', 'Scheduling', 'Staff management', 'Destination management', 'Announcements', 'Feedback', 'Security', 'System operations'];
 const visitorCategories = ['Booking', 'Attendance', 'Payment'];
 const adminCategories = ['Carrying capacity', 'Scheduling', 'Staff management', 'Destination management', 'Announcements', 'Feedback'];
@@ -104,8 +105,8 @@ export function ActivityAuditPage({ sites }: { sites: Site[] }) {
     const client = supabase;
     if (!client) { setEvents([]); setError('Supabase is not configured.'); setLoading(false); return; }
     setLoading(true); setError('');
-    const base = () => filtered(client.from('activity_log_events').select('*', { count: 'exact', head: true }), filters);
-    const pageQuery = filtered(client.from('activity_log_events').select('*'), filters).order('created_at', { ascending }).order('event_key', { ascending }).range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+    const base = () => filtered(client.from('activity_log_events').select('event_key', { count: 'exact', head: true }), filters);
+    const pageQuery = filtered(client.from('activity_log_events').select(ACTIVITY_LOG_COLUMNS), filters).order('created_at', { ascending }).order('event_key', { ascending }).range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
     const visitorQuery = filtered(client.from('activity_log_events').select('event_key', { count: 'exact', head: true }), filters).overlaps('categories', visitorCategories);
     const adminQuery = filtered(client.from('activity_log_events').select('event_key', { count: 'exact', head: true }), filters).overlaps('categories', adminCategories);
     void Promise.all([pageQuery, base(), visitorQuery, adminQuery]).then(([rows, all, visitors, admins]) => {
@@ -155,7 +156,7 @@ export function ActivityAuditPage({ sites }: { sites: Site[] }) {
     try {
       const rows: EventRow[] = [];
       for (let offset = 0; offset < total; offset += 500) {
-        const result = await filtered(supabase.from('activity_log_events').select('*'), filters)
+        const result = await filtered(supabase.from('activity_log_events').select(ACTIVITY_LOG_COLUMNS), filters)
           .order('created_at', { ascending }).order('event_key', { ascending }).range(offset, Math.min(offset + 499, total - 1));
         if (result.error) throw result.error;
         rows.push(...(result.data as EventRow[] ?? []));
