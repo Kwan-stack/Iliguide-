@@ -59,6 +59,20 @@
   color: var(--accent-primary);
 }
 
+.landing-topbar .display-prefs-trigger {
+  background: rgba(8, 40, 62, 0.52);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+  backdrop-filter: blur(6px);
+}
+
+.landing-topbar .display-prefs-trigger:hover,
+.landing-topbar .display-prefs-trigger.is-open {
+  background: rgba(8, 40, 62, 0.8);
+  border-color: #7bdbe9;
+  color: #ffffff;
+}
+
 .display-prefs-dot {
   position: absolute;
   top: 7px;
@@ -69,18 +83,30 @@
   background: var(--accent-bright);
 }
 
+.display-prefs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1240;
+  background: transparent;
+}
+
 .display-prefs-panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: min(320px, calc(100vw - 24px));
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  width: min(336px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface-elevated);
   color: var(--text-primary);
   border: 1px solid var(--surface-border);
   border-radius: 14px;
   padding: 16px;
-  box-shadow: 0 18px 42px rgba(8, 28, 42, 0.22);
-  z-index: 160;
+  box-shadow: 0 18px 42px rgba(8, 28, 42, 0.24);
+  z-index: 1250;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -121,6 +147,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .display-prefs-close:hover {
@@ -147,13 +174,14 @@
 
 .display-prefs-segmented {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
 .display-prefs-segmented button,
 .display-prefs-size-grid button {
-  min-height: 44px;
+  min-height: 48px;
+  min-width: 0;
   padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid var(--surface-border);
@@ -163,10 +191,14 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
   text-align: center;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.display-prefs-segmented button svg {
+  flex-shrink: 0;
 }
 
 .display-prefs-size-grid {
@@ -188,7 +220,7 @@
 
 .display-prefs-size-grid button small {
   font-size: 0.72rem;
-  opacity: 0.82;
+  opacity: 0.85;
 }
 
 .display-prefs-segmented button.active,
@@ -200,7 +232,7 @@
 
 .display-prefs-toggle {
   width: 100%;
-  min-height: 48px;
+  min-height: 52px;
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--surface-border);
@@ -234,7 +266,7 @@
 }
 
 .display-prefs-toggle-copy small {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.4;
   color: var(--text-secondary);
 }
@@ -264,12 +296,96 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
+/* Keep Display panel buttons legible and cleanly fitted on narrow screens even at 150% Extra Large */
+html[data-text-size="large"] .display-prefs-panel,
+html[data-text-size="xlarge"] .display-prefs-panel {
+  font-size: 16px;
+}
+
+html[data-text-size="large"] .display-prefs-header b {
+  font-size: 17px;
+}
+
+html[data-text-size="xlarge"] .display-prefs-header b {
+  font-size: 19px;
+}
+
+html[data-text-size="large"] .display-prefs-header small,
+html[data-text-size="large"] .display-prefs-toggle-copy small {
+  font-size: 14px;
+}
+
+html[data-text-size="xlarge"] .display-prefs-header small,
+html[data-text-size="xlarge"] .display-prefs-toggle-copy small {
+  font-size: 15px;
+}
+
+html[data-text-size="large"] .display-prefs-label {
+  font-size: 13px;
+}
+
+html[data-text-size="xlarge"] .display-prefs-label {
+  font-size: 14px;
+}
+
+html[data-text-size="large"] .display-prefs-segmented button,
+html[data-text-size="large"] .display-prefs-toggle-copy strong {
+  font-size: 15px;
+}
+
+html[data-text-size="xlarge"] .display-prefs-segmented button,
+html[data-text-size="xlarge"] .display-prefs-toggle-copy strong {
+  font-size: 16px;
+  padding: 10px 8px;
+}
+
+html[data-text-size="large"] .display-prefs-size-grid button strong {
+  font-size: 14px;
+}
+
+html[data-text-size="large"] .display-prefs-size-grid button small {
+  font-size: 13px;
+}
+
+html[data-text-size="xlarge"] .display-prefs-size-grid button strong {
+  font-size: 15px;
+}
+
+html[data-text-size="xlarge"] .display-prefs-size-grid button small {
+  font-size: 14px;
+}
+
 @media (max-width: 760px) {
+  .topbar.visitor-topbar:not(.landing-topbar) {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+  .topbar.visitor-topbar .main-nav.open {
+    max-height: calc(100dvh - 66px);
+    overflow-y: auto;
+  }
   .display-prefs-trigger {
     padding: 0 10px;
   }
   .display-prefs-trigger-label {
     display: none;
+  }
+  .display-prefs-backdrop {
+    background: rgba(7, 23, 35, 0.48);
+    backdrop-filter: blur(2px);
+  }
+  .display-prefs-panel {
+    top: max(72px, calc(env(safe-area-inset-top) + 64px)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: 420px !important;
+    margin-inline: auto;
+    max-height: calc(100dvh - 88px - env(safe-area-inset-bottom));
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 22px 54px rgba(6, 20, 32, 0.36);
   }
 }
 
@@ -299,6 +415,21 @@
     rgba(6, 22, 33, 0.04) 76%
   );
   pointer-events: none;
+}
+
+.site-photo .photo-index {
+  top: 12px;
+  left: 12px;
+  bottom: auto;
+  z-index: 1;
+}
+
+@media (max-width: 760px) {
+  .site-photo .photo-index {
+    top: 10px;
+    left: 10px;
+    bottom: auto;
+  }
 }
 
 .site-photo-overlay {
@@ -718,11 +849,28 @@
     aspect-ratio: 4 / 3;
     min-height: 290px;
   }
-  html[data-text-size="large"] .dest-hero {
-    min-height: 315px;
-  }
+  html[data-text-size="large"] .dest-hero,
   html[data-text-size="xlarge"] .dest-hero {
-    min-height: 345px;
+    aspect-ratio: auto;
+    min-height: 340px;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  html[data-text-size="large"] .dest-hero-img,
+  html[data-text-size="xlarge"] .dest-hero-img {
+    position: absolute;
+    inset: 0;
+  }
+  html[data-text-size="large"] .dest-hero-content,
+  html[data-text-size="xlarge"] .dest-hero-content {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    z-index: 2;
+    padding: 74px 16px 18px;
   }
   .dest-hero-content {
     left: 16px;
@@ -731,11 +879,11 @@
     gap: 8px;
   }
   html[data-text-size="xlarge"] .dest-hero-title {
-    font-size: 1.65rem;
+    font-size: clamp(1.55rem, 8.5vw, 2.05rem);
   }
   html[data-text-size="xlarge"] .dest-hero-tagline {
-    font-size: 0.85rem;
-    line-height: 1.42;
+    font-size: 0.92rem;
+    line-height: 1.5;
   }
   .dest-quick-facts {
     grid-template-columns: 1fr;
@@ -836,93 +984,445 @@
 }
 
 /* --------------------------------------------------------------------------
-   4. USER-SELECTABLE TEXT ENLARGEMENT (100% / 115% / 125%)
-   Cleanly scales typography without zooming Leaflet maps or breaking icons.
+   4. USER-SELECTABLE TEXT ENLARGEMENT (100% / 125% / 150%) — WEAK EYESIGHT READY
+   Comprehensively scales both rem-based and px-authored typography across every
+   IliGuide portal while boosting secondary-text contrast and keeping Leaflet
+   maps and QR codes strictly unscaled.
    -------------------------------------------------------------------------- */
+html[data-text-size="large"],
+html[data-text-size="xlarge"] {
+  --muted: #364957;
+  --text-secondary: #364957;
+}
+
+html.dark[data-text-size="large"],
+html.dark[data-text-size="xlarge"] {
+  --muted: #c8dae6;
+  --text-secondary: #c8dae6;
+}
+
 html[data-text-size="large"] body,
 html[data-text-size="xlarge"] body {
-  font-size: calc(1rem * 1);
+  font-size: 1rem;
+  line-height: 1.6;
+  letter-spacing: 0.005em;
+}
+
+/* Global baseline for standard elements (excluding Leaflet map internals) */
+html[data-text-size="large"] :where(p, li, dt, dd, label, input, select, textarea, th, td, small, blockquote):not(.leaflet-container *),
+html[data-text-size="xlarge"] :where(p, li, dt, dd, label, input, select, textarea, th, td, small, blockquote):not(.leaflet-container *) {
   line-height: 1.55;
 }
 
-/* Scale px-authored UI text cleanly via --text-scale while excluding maps & SVGs */
-html[data-text-size="large"] :where(p, li, dt, dd, label, input, select, textarea, th, td, small),
-html[data-text-size="xlarge"] :where(p, li, dt, dd, label, input, select, textarea, th, td, small) {
-  line-height: 1.5;
-}
-
-html[data-text-size="large"] .main-nav button,
-html[data-text-size="large"] .link-btn,
-html[data-text-size="large"] .btn,
-html[data-text-size="large"] .staff-sidebar-nav button,
-html[data-text-size="large"] .staff-mobile-nav button {
-  font-size: calc(14px * var(--text-scale));
-}
-
-html[data-text-size="xlarge"] .main-nav button,
-html[data-text-size="xlarge"] .link-btn,
-html[data-text-size="xlarge"] .btn,
-html[data-text-size="xlarge"] .staff-sidebar-nav button,
-html[data-text-size="xlarge"] .staff-mobile-nav button {
-  font-size: calc(14px * var(--text-scale));
-}
-
-html[data-text-size="large"] .hero-copy > p,
-html[data-text-size="large"] .detail-copy p,
-html[data-text-size="large"] .dest-toolbar p,
-html[data-text-size="large"] .dash-header p,
-html[data-text-size="large"] .booking-record-main p,
-html[data-text-size="large"] .booking-record-main small,
-html[data-text-size="large"] .site-title,
-html[data-text-size="large"] .site-loc,
-html[data-text-size="large"] .site-meta,
-html[data-text-size="large"] .card-bottom > span,
-html[data-text-size="large"] .card-bottom button,
-html[data-text-size="large"] .ticket-left > p,
-html[data-text-size="large"] .ticket-data span,
-html[data-text-size="large"] .ticket-data b,
-html[data-text-size="large"] .booking-detail-facts span,
-html[data-text-size="large"] .booking-detail-facts b,
-html[data-text-size="large"] .table-card td,
-html[data-text-size="large"] .table-card th,
-html[data-text-size="large"] .scan-result p,
-html[data-text-size="large"] .scan-result small,
-html[data-text-size="large"] .config-note,
-html[data-text-size="large"] .report-note,
-html[data-text-size="xlarge"] .hero-copy > p,
-html[data-text-size="xlarge"] .detail-copy p,
-html[data-text-size="xlarge"] .dest-toolbar p,
-html[data-text-size="xlarge"] .dash-header p,
-html[data-text-size="xlarge"] .booking-record-main p,
-html[data-text-size="xlarge"] .booking-record-main small,
-html[data-text-size="xlarge"] .site-title,
-html[data-text-size="xlarge"] .site-loc,
-html[data-text-size="xlarge"] .site-meta,
-html[data-text-size="xlarge"] .card-bottom > span,
-html[data-text-size="xlarge"] .card-bottom button,
-html[data-text-size="xlarge"] .ticket-left > p,
-html[data-text-size="xlarge"] .ticket-data span,
-html[data-text-size="xlarge"] .ticket-data b,
-html[data-text-size="xlarge"] .booking-detail-facts span,
-html[data-text-size="xlarge"] .booking-detail-facts b,
-html[data-text-size="xlarge"] .table-card td,
-html[data-text-size="xlarge"] .table-card th,
-html[data-text-size="xlarge"] .scan-result p,
-html[data-text-size="xlarge"] .scan-result small,
-html[data-text-size="xlarge"] .config-note,
-html[data-text-size="xlarge"] .report-note {
-  font-size: calc(0.875rem * 1);
+/* 4A. Micro labels, eyebrows, badges, metadata, hints, table headers
+   Normal: 7-10px -> Large: ~15.6px (0.78rem) | Extra Large: ~18.7px (0.78rem) */
+html[data-text-size="large"] :is(
+  .eyebrow,
+  .site-meta,
+  .site-photo-chip,
+  .destination-photo-credit,
+  .status-tag,
+  .role-pill,
+  .online-badge,
+  .crowd-badge,
+  .office-app-role,
+  .hero .search-field small,
+  .search-field small,
+  .field-hint,
+  .field-optional,
+  .booking-reference,
+  .visitor-booking-reference,
+  .visitor-booking-state,
+  .visitor-update-copy > small,
+  .dest-fact-body small,
+  .dest-hero-location,
+  .dest-hero-badge,
+  .ticket-data span,
+  .booking-detail-facts small,
+  .completed-ticket-data > span small,
+  .completed-visit-grid dt,
+  .table-card th,
+  .activity-audit-table th,
+  .fee-table > div:first-child,
+  .card-heading small,
+  .schedule-head small,
+  .step-number,
+  .staff-metrics small,
+  .stats-grid small,
+  .gatekeeper-stat-context,
+  .gatekeeper-operation-metrics > div > small,
+  .footer-bottom,
+  .secure-note,
+  .privacy-hint
+),
+html[data-text-size="xlarge"] :is(
+  .eyebrow,
+  .site-meta,
+  .site-photo-chip,
+  .destination-photo-credit,
+  .status-tag,
+  .role-pill,
+  .online-badge,
+  .crowd-badge,
+  .office-app-role,
+  .hero .search-field small,
+  .search-field small,
+  .field-hint,
+  .field-optional,
+  .booking-reference,
+  .visitor-booking-reference,
+  .visitor-booking-state,
+  .visitor-update-copy > small,
+  .dest-fact-body small,
+  .dest-hero-location,
+  .dest-hero-badge,
+  .ticket-data span,
+  .booking-detail-facts small,
+  .completed-ticket-data > span small,
+  .completed-visit-grid dt,
+  .table-card th,
+  .activity-audit-table th,
+  .fee-table > div:first-child,
+  .card-heading small,
+  .schedule-head small,
+  .step-number,
+  .staff-metrics small,
+  .stats-grid small,
+  .gatekeeper-stat-context,
+  .gatekeeper-operation-metrics > div > small,
+  .footer-bottom,
+  .secure-note,
+  .privacy-hint
+) {
+  font-size: 0.78rem;
+  line-height: 1.45;
   overflow-wrap: break-word;
 }
 
-html[data-text-size="large"] .site-title,
-html[data-text-size="xlarge"] .site-title {
-  font-size: 1.08rem;
+/* 4B. Secondary copy, controls, navigation, card footers, tables, list items
+   Normal: 9-13px -> Large: ~18px (0.9rem) | Extra Large: ~21.6px (0.9rem) */
+html[data-text-size="large"] :is(
+  .main-nav button,
+  .link-btn,
+  .text-link,
+  .back-link,
+  .office-app-signout,
+  .staff-sidebar-nav button,
+  .staff-mobile-nav button,
+  .filter-pill,
+  .booking-tabs button,
+  .detail-tabs button,
+  .scan-mode button,
+  .gatekeeper-sections button,
+  .site-loc,
+  .site-card-tagline,
+  .card-bottom > span,
+  .card-bottom > span small,
+  .card-bottom button,
+  .dest-toolbar p,
+  .dest-fact-body span,
+  .dest-highlights-list li,
+  .dest-advisory-callout p,
+  .hero-note,
+  .trust-strip,
+  .trust-strip-inner > span,
+  .visitor-planning-action small,
+  .visitor-overview-heading p,
+  .visitor-upcoming-details > span:not(.visitor-booking-reference),
+  .visitor-update-copy > span,
+  .visitor-upcoming-empty p,
+  .visitor-updates-empty p,
+  .visitor-view-all,
+  .visitor-ticket-note,
+  .visitor-announcement-preview,
+  .visitor-guide-task p,
+  .visitor-guide-progress span,
+  .how-page-grid p,
+  .step-body small,
+  .fee-table > div:not(:first-child),
+  .visit-notes,
+  .destination-hours > span,
+  .destination-hours > p,
+  .price-intro,
+  .slot-option,
+  .slot-option small,
+  .party-count,
+  .party-count b,
+  .party-count small,
+  .booking-record-main p,
+  .booking-record-main small,
+  .booking-detail-head p,
+  .booking-detail-facts span,
+  .booking-detail-facts b,
+  .completed-visit-grid dd,
+  .completed-visit-notice p,
+  .ticket-left > p,
+  .ticket-data b,
+  .ticket-qr > small,
+  .account-card p,
+  .account-stat-grid span,
+  .role-preview p,
+  .empty-card p,
+  .empty-state p,
+  .config-note,
+  .report-note,
+  .table-card td,
+  .activity-audit-table td,
+  .activity-row b,
+  .activity-row small,
+  .arrival-row b,
+  .arrival-row small,
+  .scan-result p,
+  .scan-result small,
+  .scan-hint,
+  .capacity-meta,
+  .capacity-warning,
+  .gatekeeper-actions button,
+  .form-card > label,
+  .modal label,
+  .modal > p,
+  .auth-page-card p,
+  .auth-consent,
+  .footer-col > b,
+  .footer-col button,
+  .footer-col a,
+  .footer-col span,
+  .locator-note,
+  .destination-map-note,
+  .locator-list button,
+  .occupancy-panel p,
+  .occupancy-panel small
+),
+html[data-text-size="xlarge"] :is(
+  .main-nav button,
+  .link-btn,
+  .text-link,
+  .back-link,
+  .office-app-signout,
+  .staff-sidebar-nav button,
+  .staff-mobile-nav button,
+  .filter-pill,
+  .booking-tabs button,
+  .detail-tabs button,
+  .scan-mode button,
+  .gatekeeper-sections button,
+  .site-loc,
+  .site-card-tagline,
+  .card-bottom > span,
+  .card-bottom > span small,
+  .card-bottom button,
+  .dest-toolbar p,
+  .dest-fact-body span,
+  .dest-highlights-list li,
+  .dest-advisory-callout p,
+  .hero-note,
+  .trust-strip,
+  .trust-strip-inner > span,
+  .visitor-planning-action small,
+  .visitor-overview-heading p,
+  .visitor-upcoming-details > span:not(.visitor-booking-reference),
+  .visitor-update-copy > span,
+  .visitor-upcoming-empty p,
+  .visitor-updates-empty p,
+  .visitor-view-all,
+  .visitor-ticket-note,
+  .visitor-announcement-preview,
+  .visitor-guide-task p,
+  .visitor-guide-progress span,
+  .how-page-grid p,
+  .step-body small,
+  .fee-table > div:not(:first-child),
+  .visit-notes,
+  .destination-hours > span,
+  .destination-hours > p,
+  .price-intro,
+  .slot-option,
+  .slot-option small,
+  .party-count,
+  .party-count b,
+  .party-count small,
+  .booking-record-main p,
+  .booking-record-main small,
+  .booking-detail-head p,
+  .booking-detail-facts span,
+  .booking-detail-facts b,
+  .completed-visit-grid dd,
+  .completed-visit-notice p,
+  .ticket-left > p,
+  .ticket-data b,
+  .ticket-qr > small,
+  .account-card p,
+  .account-stat-grid span,
+  .role-preview p,
+  .empty-card p,
+  .empty-state p,
+  .config-note,
+  .report-note,
+  .table-card td,
+  .activity-audit-table td,
+  .activity-row b,
+  .activity-row small,
+  .arrival-row b,
+  .arrival-row small,
+  .scan-result p,
+  .scan-result small,
+  .scan-hint,
+  .capacity-meta,
+  .capacity-warning,
+  .gatekeeper-actions button,
+  .form-card > label,
+  .modal label,
+  .modal > p,
+  .auth-page-card p,
+  .auth-consent,
+  .footer-col > b,
+  .footer-col button,
+  .footer-col a,
+  .footer-col span,
+  .locator-note,
+  .destination-map-note,
+  .locator-list button,
+  .occupancy-panel p,
+  .occupancy-panel small
+) {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
 }
 
-html[data-text-size="large"] .hero-copy > p,
-html[data-text-size="xlarge"] .hero-copy > p {
+/* 4C. Primary body copy, descriptions, buttons, form inputs & selects
+   Normal: 12-15px -> Large: 20px (1rem) | Extra Large: 24px (1rem) */
+html[data-text-size="large"] :is(
+  .btn,
+  .btn-sm,
+  .btn-danger,
+  .landing-copy p,
+  .hero-copy > p,
+  .detail-copy p,
+  .dash-header p,
+  .visitor-planning-intro p,
+  .visitor-announcement-body,
+  .dest-advisory-callout b,
+  .destination-search input,
+  .destination-category-filter select,
+  .hero .search-field input,
+  .hero .search-field select,
+  .search-field input,
+  .search-field select,
+  .form-card input:not([type="checkbox"]),
+  .form-card select,
+  .form-card textarea,
+  .modal input:not([type="checkbox"]),
+  .modal select,
+  .modal textarea,
+  .booking-filters input,
+  .booking-filters select,
+  .manual-scan-form input,
+  .table-toolbar > input
+),
+html[data-text-size="xlarge"] :is(
+  .btn,
+  .btn-sm,
+  .btn-danger,
+  .landing-copy p,
+  .hero-copy > p,
+  .detail-copy p,
+  .dash-header p,
+  .visitor-planning-intro p,
+  .visitor-announcement-body,
+  .dest-advisory-callout b,
+  .destination-search input,
+  .destination-category-filter select,
+  .hero .search-field input,
+  .hero .search-field select,
+  .search-field input,
+  .search-field select,
+  .form-card input:not([type="checkbox"]),
+  .form-card select,
+  .form-card textarea,
+  .modal input:not([type="checkbox"]),
+  .modal select,
+  .modal textarea,
+  .booking-filters input,
+  .booking-filters select,
+  .manual-scan-form input,
+  .table-toolbar > input
+) {
   font-size: 1rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+/* 4D. Card titles, prices, subheadings, prominent callouts
+   Normal: 14-19px -> Large: ~23px (1.15rem) | Extra Large: ~27.6px (1.15rem) */
+html[data-text-size="large"] :is(
+  .site-title,
+  .card-bottom > span b,
+  .price-intro b,
+  .dest-fact-body strong,
+  .dest-highlights h3,
+  .detail-copy h3,
+  .booking-card h3,
+  .destination-hours h3,
+  .visitor-planning-action b,
+  .visitor-overview-heading h3,
+  .visitor-upcoming-details h4,
+  .visitor-update-copy > b,
+  .visitor-upcoming-empty b,
+  .booking-record-main h3,
+  .account-card h3,
+  .role-preview h3,
+  .empty-card h3,
+  .empty-state h3,
+  .how-page-grid h3,
+  .visitor-guide-task h2,
+  .card-heading h3,
+  .schedule-head h3,
+  .scan-result strong,
+  .step-body b
+),
+html[data-text-size="xlarge"] :is(
+  .site-title,
+  .card-bottom > span b,
+  .price-intro b,
+  .dest-fact-body strong,
+  .dest-highlights h3,
+  .detail-copy h3,
+  .booking-card h3,
+  .destination-hours h3,
+  .visitor-planning-action b,
+  .visitor-overview-heading h3,
+  .visitor-upcoming-details h4,
+  .visitor-update-copy > b,
+  .visitor-upcoming-empty b,
+  .booking-record-main h3,
+  .account-card h3,
+  .role-preview h3,
+  .empty-card h3,
+  .empty-state h3,
+  .how-page-grid h3,
+  .visitor-guide-task h2,
+  .card-heading h3,
+  .schedule-head h3,
+  .scan-result strong,
+  .step-body b
+) {
+  font-size: 1.15rem;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+/* Make sure mobile !important input font-size doesn't cap inputs below Large/XL size */
+html[data-text-size="large"] .app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-text-size="large"] .app-shell select,
+html[data-text-size="large"] .app-shell textarea {
+  font-size: 19px !important;
+}
+
+html[data-text-size="xlarge"] .app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html[data-text-size="xlarge"] .app-shell select,
+html[data-text-size="xlarge"] .app-shell textarea {
+  font-size: 22px !important;
 }
 
 /* Mobile wrapping & zero-overflow safeguards at Large / Extra Large */
@@ -938,7 +1438,7 @@ html[data-text-size="xlarge"] .office-app-topbar {
 
 html[data-text-size="large"] .btn,
 html[data-text-size="xlarge"] .btn {
-  min-height: 44px;
+  min-height: 48px;
   white-space: normal;
   text-align: center;
   line-height: 1.3;
@@ -949,7 +1449,9 @@ html[data-text-size="xlarge"] .status-tag,
 html[data-text-size="large"] .booking-tabs button,
 html[data-text-size="xlarge"] .booking-tabs button,
 html[data-text-size="large"] .scan-mode button,
-html[data-text-size="xlarge"] .scan-mode button {
+html[data-text-size="xlarge"] .scan-mode button,
+html[data-text-size="large"] .filter-pill,
+html[data-text-size="xlarge"] .filter-pill {
   white-space: normal;
   height: auto;
   line-height: 1.3;
@@ -974,16 +1476,26 @@ html[data-text-size="xlarge"] .office-app-actions {
   flex-wrap: wrap;
 }
 
+html[data-text-size="large"] .mobile-tabs,
 html[data-text-size="xlarge"] .mobile-tabs {
   height: auto;
-  min-height: 64px;
+  min-height: 66px;
+}
+
+html[data-text-size="large"] .mobile-tabs button {
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 0;
+  flex: 1;
+  padding: 5px 2px;
 }
 
 html[data-text-size="xlarge"] .mobile-tabs button {
-  font-size: 0.72rem;
+  font-size: 13px;
+  font-weight: 700;
   min-width: 0;
   flex: 1;
-  padding: 4px 2px;
+  padding: 5px 2px;
 }
 
 @media (max-width: 560px) {
@@ -1000,35 +1512,66 @@ html[data-text-size="xlarge"] .mobile-tabs button {
     gap: 6px;
   }
   html[data-text-size="large"] .topbar .header-actions .link-btn,
+  html[data-text-size="large"] .topbar .header-actions .header-auth-login {
+    font-size: 14px;
+    padding: 0 11px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
   html[data-text-size="xlarge"] .topbar .header-actions .link-btn,
-  html[data-text-size="large"] .topbar .header-actions .header-auth-login,
   html[data-text-size="xlarge"] .topbar .header-actions .header-auth-login {
-    font-size: 0.78rem;
+    font-size: 15px;
     padding: 0 10px;
     min-height: 44px;
     white-space: nowrap;
   }
-}
-
-@media (max-width: 480px) {
-  html[data-text-size="xlarge"] .site-grid {
+  html[data-text-size="large"] .site-grid,
+  html[data-text-size="xlarge"] .site-grid,
+  html[data-text-size="large"] .trust-strip-inner,
+  html[data-text-size="xlarge"] .trust-strip-inner,
+  html[data-text-size="xlarge"] .footer-inner,
+  html[data-text-size="xlarge"] .ticket-data,
+  html[data-text-size="xlarge"] .booking-detail-facts,
+  html[data-text-size="xlarge"] .completed-visit-grid,
+  html[data-text-size="xlarge"] .booking-filters,
+  html[data-text-size="xlarge"] .account-stat-grid,
+  html[data-text-size="xlarge"] .staff-metrics,
+  html[data-text-size="xlarge"] .stats-grid,
+  html[data-text-size="xlarge"] .gatekeeper-primary-stats,
+  html[data-text-size="xlarge"] .gatekeeper-operation-metrics {
     grid-template-columns: 1fr;
   }
-  html[data-text-size="xlarge"] .hero h1,
-  html[data-text-size="xlarge"] .content-page > h1,
-  html[data-text-size="xlarge"] .dash-header h1 {
-    font-size: 2.15rem;
+  html[data-text-size="large"] .hero h1,
+  html[data-text-size="large"] .landing-copy h1,
+  html[data-text-size="large"] .content-page > h1,
+  html[data-text-size="large"] .dash-header h1,
+  html[data-text-size="large"] .section-heading h2,
+  html[data-text-size="large"] .visitor-planning-intro h2 {
+    font-size: clamp(36px, 9.5vw, 48px);
     letter-spacing: -0.03em;
     overflow-wrap: break-word;
   }
-  html[data-text-size="xlarge"] .ticket-data,
-  html[data-text-size="xlarge"] .booking-detail-facts {
-    grid-template-columns: 1fr;
+  html[data-text-size="xlarge"] .hero h1,
+  html[data-text-size="xlarge"] .landing-copy h1,
+  html[data-text-size="xlarge"] .content-page > h1,
+  html[data-text-size="xlarge"] .dash-header h1,
+  html[data-text-size="xlarge"] .section-heading h2,
+  html[data-text-size="xlarge"] .visitor-planning-intro h2 {
+    font-size: clamp(38px, 10vw, 52px);
+    letter-spacing: -0.03em;
+    overflow-wrap: break-word;
+  }
+  html[data-text-size="xlarge"] .topbar .brand {
+    font-size: 16px;
+  }
+  html[data-text-size="xlarge"] .visitor-topbar .header-actions {
+    gap: 4px;
   }
 }
 
 /* Keep Leaflet maps & icons strictly unscaled */
-.leaflet-container {
+.leaflet-container,
+.leaflet-container * {
   font-size: 13px !important;
 }
 
@@ -1087,6 +1630,43 @@ html.dark .staff-sidebar {
   color: #eef4f8;
 }
 
+html.dark .landing-topbar {
+  background: linear-gradient(180deg, rgba(8, 22, 34, 0.88), transparent);
+  border-bottom-color: transparent;
+}
+
+html.dark .display-prefs-panel {
+  background: #13222e;
+  border-color: #2f495c;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
+}
+
+html.dark .display-prefs-trigger {
+  background: #182a37;
+  border-color: #2f495c;
+  color: #eef4f8;
+}
+
+html.dark .display-prefs-trigger:hover,
+html.dark .display-prefs-trigger.is-open {
+  background: #1f3749;
+  border-color: #56ccf2;
+  color: #ffffff;
+}
+
+html.dark .landing-topbar .display-prefs-trigger {
+  background: rgba(8, 30, 46, 0.64);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+}
+
+html.dark .display-prefs-segmented button.active,
+html.dark .display-prefs-size-grid button.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
 html.dark .main-nav {
   background: transparent;
 }
@@ -1121,6 +1701,19 @@ html.dark .office-notifications-trigger {
   background: #182a37;
   border-color: #2a3e4e;
   color: #e4f0f7;
+}
+
+html.dark .gatekeeper-overview {
+  background: #102431;
+  border-color: #254356;
+}
+
+html.dark .capacity-live-card,
+html.dark .quick-actions-card,
+html.dark .gatekeeper-actions button:not(.gatekeeper-action-primary) {
+  background: #13202b;
+  border-color: #283b4a;
+  color: #eef4f8;
 }
 
 html.dark .staff-sidebar-nav button,
