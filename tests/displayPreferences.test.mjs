@@ -75,8 +75,8 @@ test('applyDisplayPreferencesToDocument sets dark class, datasets, root font-siz
   assert.equal(fakeRoot.dataset.theme, 'dark');
   assert.equal(fakeRoot.dataset.textSize, 'large');
   assert.equal(fakeRoot.dataset.saveData, 'true');
-  assert.equal(fakeRoot.style.fontSize, '115%');
-  assert.equal(styles.get('--text-scale'), '1.15');
+  assert.equal(fakeRoot.style.fontSize, '125%');
+  assert.equal(styles.get('--text-scale'), '1.25');
   assert.equal(fakeRoot.style.colorScheme, 'dark');
 
   mod.applyDisplayPreferencesToDocument(
@@ -84,7 +84,7 @@ test('applyDisplayPreferencesToDocument sets dark class, datasets, root font-siz
     fakeRoot,
   );
   assert.equal(classes.has('dark'), false);
-  assert.equal(fakeRoot.style.fontSize, '125%');
-  assert.equal(styles.get('--text-scale'), '1.25');
+  assert.equal(fakeRoot.style.fontSize, '150%');
+  assert.equal(styles.get('--text-scale'), '1.5');
   assert.equal(fakeRoot.style.colorScheme, 'light');
 });

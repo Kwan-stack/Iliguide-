@@ -16,8 +16,8 @@ export const DISPLAY_STORAGE_KEYS = {
 
 export const TEXT_SIZE_SCALES: Record<TextSizeMode, { percent: number; scale: number; label: string; shortLabel: string }> = {
   normal: { percent: 100, scale: 1, label: 'Normal', shortLabel: '100%' },
-  large: { percent: 115, scale: 1.15, label: 'Large', shortLabel: '115%' },
-  xlarge: { percent: 125, scale: 1.25, label: 'Extra Large', shortLabel: '125%' },
+  large: { percent: 125, scale: 1.25, label: 'Large', shortLabel: '125%' },
+  xlarge: { percent: 150, scale: 1.5, label: 'Extra Large', shortLabel: '150%' },
 };
 
 export const TEXT_SIZE_ORDER: readonly TextSizeMode[] = ['normal', 'large', 'xlarge'] as const;
