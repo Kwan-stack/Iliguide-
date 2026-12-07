@@ -74,7 +74,7 @@ const heroSlides = [
   { src: '/carousel/carousel1.webp', name: 'Tinago Falls', alt: 'Tinago Falls flowing through a forested gorge' },
   { src: '/carousel/carousel2.webp', name: 'Timoga Cold Spring', alt: 'Clear spring water at Timoga Cold Spring' },
   { src: '/carousel/carousel3.webp', name: 'Mimbalot Falls', alt: 'Mimbalot Falls surrounded by tropical greenery' },
-  { src: '/carousel/carousel4.webp', name: 'Sikyop Underground Cave', alt: 'An underground cave attraction in Sikyop' },
+  { src: '/carousel/carousel4.webp', name: 'Sikyop Agri-Tourism Adventure', alt: 'An underground cave attraction in Sikyop' },
 ] as const;
 const savedSitesKey = (userId: string | null) => 'iliguide.saved-sites.' + (userId || 'guest');
 const readSavedSiteIds = (userId: string | null): string[] => {

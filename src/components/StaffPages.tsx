@@ -1887,7 +1887,7 @@ function ReportsPage(props: Props) {
   useEffect(() => { void refresh(); }, [refresh]);
   const summary = (key: string) => metrics.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
   const paymentSummary = (key: string) => paymentMetrics.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
-  const siteName = (id: string) => props.sites.find((site) => site.id === id)?.name ?? id;
+  const siteName = (id: string) => props.sites.find((site) => site.id === id)?.name ?? 'Unknown destination';
   const gatekeeperStats = props.role === 'gatekeeper';
   return <section className="dashboard-page section-wrap"><div className="dash-header"><div><span className="eyebrow"><span className="eyebrow-line"/> {props.role === 'tourism_office' ? 'TOURISM OFFICE · NETWORK REPORT' : gatekeeperStats ? 'GATEKEEPER · DESTINATION REPORT' : 'SITE ADMIN · DESTINATION REPORT'}</span>
     <h1>{gatekeeperStats ? <>Track visitor <em>trends.</em></> : <>See the recorded <em>picture.</em></>}</h1><p>{gatekeeperStats ? 'Visit-date counts for your assigned destination only.' : 'Activity counts come from booking records. Fee amounts are estimates; payments are not processed here.'}</p></div>
