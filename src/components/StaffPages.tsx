@@ -19,6 +19,7 @@ import './DutyRoster.css';
 import './CancellationReview.css';
 import type { ManualPaymentSettings } from './VisitorBookingFlow';
 import { capacityStatus, formatCapacityPercent } from '../lib/capacity';
+import { checkInStatusLabel, reportCsvRows } from '../lib/exportLabels';
 import { useLiveCapacity } from '../lib/useLiveCapacity';
 import { AdminCancelBookingModal, type AdminCancelTarget } from './AdminCancelBookingModal';
 import { ADMIN_CANCELLATION_CATEGORIES, canAdminCancelBooking, formatCancellationDetail, isAdminCancelledBooking, isScanWithinCooldown, type AdminCancellationCategory } from '../lib/adminCancellation';
@@ -1831,7 +1832,7 @@ function VisitorLogbookPage(props: Props) {
     ...Object.fromEntries(fields.filter((field) => field !== 'fullName').map((field) => [
       ({ address: 'Address', gender: 'Gender', nationality: 'Nationality' }[field]),
       ({ address: record.address, gender: record.gender ?? '', nationality: record.nationality ?? '' }[field as 'address' | 'gender' | 'nationality']),
-    ])), 'Check-in status': record.check_in_status, 'Checked in at': manilaIsoLocal(record.checked_in_at) }));
+    ])), 'Check-in status': checkInStatusLabel(record.check_in_status), 'Checked in at': manilaIsoLocal(record.checked_in_at) }));
   const pageCount = Math.max(1, Math.ceil(total / 50));
   return <section className="dashboard-page section-wrap visitor-logbook"><div className="dash-header"><div><span className="eyebrow"><span className="eyebrow-line"/> {site?.name ?? 'DESTINATION OPERATIONS'}</span>
     <h1>{isVisitorManagement ? <>Visitor <em>records.</em></> : <>Visitor <em>logbook.</em></>}</h1>
@@ -1910,7 +1911,7 @@ function ReportsPage(props: Props) {
   return <section className="dashboard-page section-wrap"><div className="dash-header"><div><span className="eyebrow"><span className="eyebrow-line"/> {props.role === 'tourism_office' ? 'TOURISM OFFICE · NETWORK REPORT' : gatekeeperStats ? 'GATEKEEPER · DESTINATION REPORT' : 'SITE ADMIN · DESTINATION REPORT'}</span>
     <h1>{gatekeeperStats ? <>Track visitor <em>trends.</em></> : <>See the recorded <em>picture.</em></>}</h1><p>{gatekeeperStats ? 'Visit-date counts for your assigned destination only.' : 'Activity counts come from booking records. Fee amounts are estimates; payments are not processed here.'}</p></div>
     <div className="header-actions"><label className="month-picker">Month<input type="month" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }}/></label>
-      {props.role === 'tourism_office' && <SiteSelector {...props}/>}<button className="btn btn-outline" disabled={loading || !reportCurrent || !metrics.length} onClick={() => void exportCsv('iliguide-report-' + month + '.csv', metrics.map((row) => ({ ...row, site_name: siteName(row.site_id) })))}><ArrowDownToLine size={15}/> Export</button></div></div>
+      {props.role === 'tourism_office' && <SiteSelector {...props}/>}<button className="btn btn-outline" disabled={loading || !reportCurrent || !metrics.length} onClick={() => void exportCsv('iliguide-report-' + month + '.csv', reportCsvRows(metrics, gatekeeperStats, siteName))}><ArrowDownToLine size={15}/> Export</button></div></div>
     <div className="stats-grid">{(gatekeeperStats
       ? [[summary('expected_visitor_count').toLocaleString(), 'Expected visitors'], [summary('checked_in_visitor_count').toLocaleString(), 'Checked in'], [summary('adult_count').toLocaleString(), 'Adults'], [summary('child_count').toLocaleString(), 'Children']]
       : [[summary('visitor_count').toLocaleString(), 'Visitors'], [summary('online_count').toLocaleString(), 'Online bookings'], [summary('walk_in_count').toLocaleString(), 'Walk-ins'], [paymentSummary('online_paid_count').toLocaleString(), 'Online payments paid'], [paymentSummary('onsite_paid_count').toLocaleString(), 'Onsite payments collected'], [paymentSummary('online_pending_count').toLocaleString(), 'Online payments pending'], [paymentSummary('onsite_pending_count').toLocaleString(), 'Onsite payments due'], [paymentSummary('failed_or_expired_count').toLocaleString(), 'Failed or expired']])
