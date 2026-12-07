@@ -205,7 +205,7 @@ function ProofPhotoField({ file, onChange, onValidatingChange, disabled, notify,
       <small id={helpId}>Choose an existing JPG, JPEG, or PNG photo from your device. Maximum 10 MiB.</small>
     </label>
     {validating && <small role="status">Checking photo…</small>}
-    {file && <div className="visitor-proof-preview" aria-live="polite">{previewUrl && <img src={previewUrl} alt="Preview of selected demo payment photo"/>}<span><b>{file.name}</b><small>Selected photo · no real payment data</small></span><button type="button" className="btn btn-outline" disabled={disabled} onClick={() => { if (inputRef.current) inputRef.current.value = ''; onChange(null); }}>Remove photo</button></div>}
+    <div className="visitor-proof-preview-slot" aria-live="polite">{file && <div className="visitor-proof-preview">{previewUrl && <img src={previewUrl} alt="Preview of selected demo payment photo"/>}<span><b>{file.name}</b><small>Selected photo · no real payment data</small></span><button type="button" className="btn btn-outline" disabled={disabled} onClick={() => { if (inputRef.current) inputRef.current.value = ''; onChange(null); }}>Remove photo</button></div>}</div>
   </div>;
 }
 
