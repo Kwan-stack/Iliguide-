@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, CalendarClock, CalendarDays, Check, UserRound, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
-import { db, timeLabel, type Site, type StaffAssignment } from '../lib/iliguide';
-import { dutyWindowStatus } from '../lib/dutyStatus';
+import { db, timeLabel, timestampTimeLabel, type Site, type StaffAssignment } from '../lib/iliguide';
+import { cancelledUpcomingDuties, dutyWindowStatus, nextUpcomingDuty } from '../lib/dutyStatus';
 import { useSilentLoad } from '../lib/useSilentLoad';
 
 type Props = {
@@ -253,7 +253,7 @@ export function DutyDetailsPage(props: Props) {
     void (async () => {
       try {
         const { data, error } = await db().from('site_gatekeeper_duties').select(dutySelect).eq('site_id', site.id)
-          .gte('duty_date', month).lte('duty_date', dutyMonthEnd(month)).in('status', ['scheduled', 'active', 'completed', 'replaced']).order('duty_date').order('shift_start_at').limit(500);
+          .gte('duty_date', month).lte('duty_date', dutyMonthEnd(month)).in('status', ['scheduled', 'active', 'completed', 'replaced', 'cancelled']).order('duty_date').order('shift_start_at').limit(500);
         if (error) throw error;
         const mine = ((data ?? []) as unknown as DutyRow[]).filter((duty) => duty.primary_gatekeeper_id === props.user?.id
           || duty.supports.some((support) => support.gatekeeper_id === props.user?.id));
@@ -267,7 +267,9 @@ export function DutyDetailsPage(props: Props) {
   const selectedDuties = duties.filter((duty) => duty.duty_date === selectedDate);
   const assigned = (duty: DutyRow) => duty.primary_gatekeeper_id === props.user?.id
     ? 'Primary gatekeeper' : 'Support gatekeeper';
-  const statusLabel = (duty: DutyRow) => duty.status === 'completed' ? 'Completed'
+  const cancelledDuties = cancelledUpcomingDuties(duties, now);
+  const upcomingDuty = nextUpcomingDuty(duties, now);
+  const statusLabel = (duty: DutyRow) => duty.status === 'cancelled' ? 'Cancelled' : duty.status === 'completed' ? 'Completed'
     : dutyWindowStatus(duty.shift_start_at, duty.shift_end_at, now);
   return <section className="dashboard-page section-wrap"><div className="dash-header"><div><span className="eyebrow"><span className="eyebrow-line"/> GATEKEEPER · ASSIGNMENTS</span><h1>Your duty <em>calendar.</em></h1><p>Scheduled dates and operating hours for {site?.name ?? 'your assigned destination'}.</p></div></div>
     {loading && <div className="empty-inline" role="status">Loading your duty calendar…</div>}
@@ -279,9 +281,11 @@ export function DutyDetailsPage(props: Props) {
       <aside className="duty-calendar-assignment-card">
         <div className="duty-calendar-card-title"><CalendarDays size={21}/><h2>{site.name}</h2></div>
         <div className="duty-calendar-summary"><b>{selectedDate === phToday() ? 'Today’s duty' : dutyDateLabel(selectedDate)}</b><span>{selectedDuties.length ? statusLabel(selectedDuties[0]) : 'No assigned duty'}</span></div>
+        {cancelledDuties.length > 0 && <div className="form-error" role="alert">Your duty on {cancelledDuties.map((duty) => dutyDateLabel(duty.duty_date)).join(', ')} was cancelled, for example because the destination is closed that day. Contact your supervisor or the Tourism Office if this is unexpected.</div>}
+        {upcomingDuty && !selectedDuties.some((duty) => duty.status !== 'cancelled' && Date.parse(duty.shift_end_at) > now) && <p className="field-hint">Next duty: {dutyDateLabel(upcomingDuty.duty_date)} · {timestampTimeLabel(upcomingDuty.shift_start_at, 'Asia/Manila')} – {timestampTimeLabel(upcomingDuty.shift_end_at, 'Asia/Manila')}.</p>}
         {selectedDate === phToday() && <p className="field-hint">Duty status follows the assigned shift hours. Assignment alone does not record physical presence.</p>}
         {!selectedDuties.length && <div className="empty-inline">Ask the Tourism Office to assign you for this date.</div>}
-        {selectedDuties.map((duty) => <article className="duty-calendar-personal-duty" key={duty.id}><span className="status-tag">{assigned(duty)}</span><p>{dutyDateLabel(duty.duty_date)} · {timeLabel(duty.shift_start_at)} – {timeLabel(duty.shift_end_at)} · Asia/Manila</p><small>Primary: {profileName(duty.primary)} · {duty.supports.length ? 'Support: ' + duty.supports.map((item) => profileName(item.gatekeeper)).join(', ') : 'No support gatekeeper'}</small><span className="status-tag">{statusLabel(duty)}</span></article>)}
+        {selectedDuties.map((duty) => <article className="duty-calendar-personal-duty" key={duty.id}><span className="status-tag">{assigned(duty)}</span><p>{dutyDateLabel(duty.duty_date)} · {timestampTimeLabel(duty.shift_start_at, 'Asia/Manila')} – {timestampTimeLabel(duty.shift_end_at, 'Asia/Manila')} · Asia/Manila</p><small>Primary: {profileName(duty.primary)} · {duty.supports.length ? 'Support: ' + duty.supports.map((item) => profileName(item.gatekeeper)).join(', ') : 'No support gatekeeper'}</small><span className="status-tag">{statusLabel(duty)}</span></article>)}
       </aside>
     </div>}
   </section>;
