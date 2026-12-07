@@ -45,7 +45,7 @@ export function StaffWorkspaceShell({ role, homePath, userId, siteSlug, siteId, 
     <header className="office-app-topbar">
       <button type="button" className="office-app-menu" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-controls="staff-mobile-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <X size={19}/> : <Menu size={19}/>}</button>
       <Link className="office-app-brand" to={homePath} aria-label="Iliguide staff workspace">
-        <span className="office-app-brand-lockup"><img src="/iliguide-staff-logo.png" alt="Iliguide"/><small>OFFICE WORKSPACE</small></span>
+        <span className="office-app-brand-lockup"><img src="/iliguide-staff-logo.png" alt="Iliguide"/><small>{roleLabel[role].toUpperCase()} WORKSPACE</small></span>
       </Link>
       <div className="office-app-actions">
         <DisplayPreferencesMenu variant="staff"/>

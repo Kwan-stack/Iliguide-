@@ -2,7 +2,7 @@ import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useRef, u
 import { QRCodeSVG } from 'qrcode.react';
 import { Activity, AlertTriangle, ArrowDownToLine, ArrowLeft, ArrowRight, BadgeCheck, BookOpen, Building2, CalendarClock, CalendarDays, Camera, ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, FileText, History, Image as ImageIcon, ImagePlus, KeyRound, LayoutDashboard, MapPin, MapPinned, Megaphone, MessageSquareText, Pencil, Plus, Printer, RefreshCw, ScanLine, ShieldCheck, Ticket as TicketIcon, Users, UserRound, X, type LucideIcon } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
-import { adminBulkCancelSiteBookings, calculateBookingTotal, db, dateLabel, exportCsv, invokeFunction, loadMyActiveGatekeeperDuty, loadSlots, money, monthDateRange, pendingManualPaymentQuery, timeLabel, timestampTimeLabel, type GatekeeperDuty, type Profile, type Site, type Slot, type StaffAssignment } from '../lib/iliguide';
+import { adminBulkCancelSiteBookings, calculateBookingTotal, db, dateLabel, exportCsv, invokeFunction, loadMyActiveGatekeeperDuty, loadSlots, manilaDateTime, manilaIsoLocal, manilaTime, money, monthDateRange, pendingManualPaymentQuery, timeLabel, timestampTimeLabel, type GatekeeperDuty, type Profile, type Site, type Slot, type StaffAssignment } from '../lib/iliguide';
 import { emptyVisitorInformation, requiredVisitorFields, resizeVisitorInformation, visitorInformationComplete, visitorInformationPayload } from '../lib/visitorInformation';
 import { bookingContactError } from '../lib/bookingValidation';
 import { applyOperatingHoursTemplate } from '../lib/operatingHours';
@@ -19,7 +19,10 @@ import './DutyRoster.css';
 import './CancellationReview.css';
 import type { ManualPaymentSettings } from './VisitorBookingFlow';
 import { capacityStatus, formatCapacityPercent } from '../lib/capacity';
+import { isVisitDatePast } from '../lib/formatHelpers';
+import { checkInStatusLabel, reportCsvRows } from '../lib/exportLabels';
 import { useLiveCapacity } from '../lib/useLiveCapacity';
+import { walkInPaymentLabel } from '../lib/walkInPayment';
 import { AdminCancelBookingModal, type AdminCancelTarget } from './AdminCancelBookingModal';
 import { ADMIN_CANCELLATION_CATEGORIES, canAdminCancelBooking, formatCancellationDetail, isAdminCancelledBooking, isScanWithinCooldown, type AdminCancellationCategory } from '../lib/adminCancellation';
 
@@ -383,6 +386,7 @@ function ReservationsPage(props: Props) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [paymentBusy, setPaymentBusy] = useState('');
   const [pwdReviewBusy, setPwdReviewBusy] = useState('');
+  const [pwdRejecting, setPwdRejecting] = useState<{ id: string; reason: string; error: string } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<AdminCancelTarget | null>(null);
   const [total, setTotal] = useState(0);
   const gatekeeperSite = isTourismOffice ? undefined : assignedGatekeeperSite(props);
@@ -448,16 +452,20 @@ function ReservationsPage(props: Props) {
       else props.notify('Allow pop-ups to view this private PWD ID photo.');
     } catch (error) { tab?.close(); props.notify(error instanceof Error ? error.message : 'Could not open the private PWD ID photo.'); }
   };
-  const reviewPwd = async (record: Record<string, any>, status: 'verified' | 'rejected') => {
+  const reviewPwd = async (record: Record<string, any>, status: 'verified' | 'rejected', rejectionReason = '') => {
     if (pwdReviewBusy) return;
-    const reason = status === 'rejected' ? window.prompt('Reason for rejecting this PWD document?') : null;
-    if (status === 'rejected' && !reason?.trim()) return;
+    const reason = status === 'rejected' ? rejectionReason.trim() : null;
+    if (status === 'rejected' && (reason?.length ?? 0) < 2) {
+      setPwdRejecting({ id: record.id, reason: rejectionReason, error: 'Enter a rejection reason (at least 2 characters). The visitor will see it.' });
+      return;
+    }
     if (status === 'verified' && !window.confirm('Confirm the presented PWD ID matches this visitor?')) return;
     setPwdReviewBusy(record.id);
     try {
       const { error } = await db().rpc('review_pwd_verification', { p_verification_id: record.id, p_status: status, p_reason: reason });
       if (error) throw error;
-      props.notify(status === 'verified' ? 'PWD ID marked verified.' : 'PWD ID marked rejected.');
+      props.notify(status === 'verified' ? 'PWD ID marked verified.' : 'PWD ID marked rejected. The visitor was notified.');
+      setPwdRejecting(null);
       setRefreshKey((current) => current + 1);
     } catch (error) { props.notify(error instanceof Error ? error.message : 'Could not update PWD verification.'); }
     finally { setPwdReviewBusy(''); }
@@ -493,7 +501,7 @@ function ReservationsPage(props: Props) {
     {!loading && !refreshing && resultsCurrent && !rows.length && <div className="empty-inline">No bookings match these filters.</div>}
     {loading && <div className="empty-inline" role="status">Loading reservations…</div>}
     {!loading && !!rows.length && <div className="table-card gatekeeper-bookings-table" aria-busy={refreshing || !resultsCurrent}><table><thead><tr><th>Reference</th>{isTourismOffice && <th>Destination</th>}<th>Booking contact</th><th>Visit</th><th>Visitors</th><th>Payment</th><th>Status</th><th>Created</th>{isTourismOffice && <th>Actions</th>}</tr></thead>
-      <tbody>{rows.map((booking) => { const slot = Array.isArray(booking.site_slots) ? booking.site_slots[0] : booking.site_slots; const siteMeta = Array.isArray(booking.tourism_sites) ? booking.tourism_sites[0] : booking.tourism_sites; const bookingSiteName = String(booking.site_name_snapshot || siteMeta?.name || gatekeeperSite?.name || 'Destination'); const bookingSiteSlug = String(siteMeta?.slug || gatekeeperSite?.slug || ''); const visitors = booking.reservation_visitors ?? []; const payment = Array.isArray(booking.payments) ? booking.payments[0] : booking.payments; const demoPaid = booking.payment_status === 'paid' && payment?.payment_mode === 'demo'; const walkIn = booking.booking_source === 'walk_in'; const paid = booking.payment_status === 'paid' || payment?.payment_status === 'paid'; const paymentMethodLabel = walkIn ? payment?.provider === 'cash' ? paid ? 'Paid with cash' : 'Cash' : payment?.provider === 'manual' && payment.payment_application ? `${paid ? 'Paid online through' : 'Online through'} ${payment.payment_application === 'gcash' ? 'GCash' : 'Maya'}` : payment?.provider === 'onsite' ? 'Paid onsite' : 'Payment method not recorded' : booking.payment_method === 'onsite' ? 'Pay onsite' : 'Online'; const paymentStateLabel = demoPaid ? 'Demo paid' : walkIn && !payment ? 'No payment record' : paymentStatusLabel(String(booking.payment_status), Number(booking.total_amount)); const adminCancelled = isAdminCancelledBooking(booking);
+      <tbody>{rows.map((booking) => { const slot = Array.isArray(booking.site_slots) ? booking.site_slots[0] : booking.site_slots; const siteMeta = Array.isArray(booking.tourism_sites) ? booking.tourism_sites[0] : booking.tourism_sites; const bookingSiteName = String(booking.site_name_snapshot || siteMeta?.name || gatekeeperSite?.name || 'Destination'); const bookingSiteSlug = String(siteMeta?.slug || gatekeeperSite?.slug || ''); const visitors = booking.reservation_visitors ?? []; const payment = Array.isArray(booking.payments) ? booking.payments[0] : booking.payments; const demoPaid = booking.payment_status === 'paid' && payment?.payment_mode === 'demo'; const walkIn = booking.booking_source === 'walk_in'; const paid = booking.payment_status === 'paid' || payment?.payment_status === 'paid'; const paymentMethodLabel = walkIn ? walkInPaymentLabel(payment, booking.payment_method, paid) : booking.payment_method === 'onsite' ? 'Pay onsite' : 'Online'; const paymentStateLabel = demoPaid ? 'Demo paid' : walkIn && !payment ? 'No payment record' : paymentStatusLabel(String(booking.payment_status), Number(booking.total_amount)); const adminCancelled = isAdminCancelledBooking(booking);
         return <tr key={booking.id}><td><b>{booking.booking_reference}</b><small>{booking.booking_source.replace('_', ' ')}</small></td>
           {isTourismOffice && <td>{bookingSiteName}</td>}
           <td>{booking.visitor_name}</td><td>{dateLabel(slot?.slot_date)}<small>{slot?.starts_at ? timeLabel(slot.starts_at) : ''}</small></td>
@@ -504,14 +512,19 @@ function ReservationsPage(props: Props) {
               {bookingSiteSlug && requiredVisitorFields(bookingSiteSlug).includes('nationality') && <small>Nationality: {visitor.nationality ?? '—'}</small>}
               {pwd && <><small>PWD discount claimed · {pwd.disability_category.replace(/_/g, ' ')} · {String(pwd.verification_status).replace(/_/g, ' ')}</small>{pwd.review_reason && <small>Review reason: {pwd.review_reason}</small>}<small>Private ID retained through {dateLabel(pwd.delete_after)}.</small>
                 <button className="link-btn" onClick={() => void viewPwdId(pwd.image_path)}>View private PWD ID</button>
-                {pwd.verification_status === 'pending_verification' && <span className="pwd-review-actions"><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => void reviewPwd(pwd, 'verified')}>Verify ID</button><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => void reviewPwd(pwd, 'rejected')}>{pwdReviewBusy === pwd.id ? 'Saving…' : 'Reject'}</button></span>}
+                {pwd.verification_status === 'pending_verification' && <span className="pwd-review-actions"><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => void reviewPwd(pwd, 'verified')}>Verify ID</button><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => setPwdRejecting({ id: pwd.id, reason: '', error: '' })}>Reject</button></span>}
+                {pwd.verification_status === 'pending_verification' && pwdRejecting && pwdRejecting.id === pwd.id && <span className="pwd-reject-form">
+                  <label>Rejection reason <small>(required, shown to the visitor)</small><textarea value={pwdRejecting.reason} maxLength={300} rows={2} aria-required="true" aria-invalid={Boolean(pwdRejecting.error)} onChange={(event) => setPwdRejecting({ id: pwd.id, reason: event.target.value, error: '' })}/></label>
+                  {pwdRejecting.error && <p className="form-error" role="alert">{pwdRejecting.error}</p>}
+                  <span className="pwd-review-actions"><button className="btn btn-primary btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => void reviewPwd(pwd, 'rejected', pwdRejecting.reason)}>{pwdReviewBusy === pwd.id ? 'Saving…' : 'Confirm rejection'}</button><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => setPwdRejecting(null)}>Cancel</button></span>
+                </span>}
                 {(props.role === 'tourism_office' || props.role === 'site_admin') && pwd.delete_after <= new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date()) && <button className="link-btn" disabled={Boolean(pwdReviewBusy)} onClick={() => void deleteExpiredPwd(pwd)}>{pwdReviewBusy === pwd.id ? 'Deleting…' : 'Delete expired ID'}</button>}</>}
               <small>{visitor.check_in_status === 'checked_in' ? 'Checked in' : 'Not checked in'}</small>
             </article>; })}</div></details></td>
           <td>{paymentMethodLabel}<small>{money(Number(booking.total_amount))} · {paymentStateLabel}</small>{!isTourismOffice && booking.payment_method === 'onsite' && booking.payment_status === 'pending' && booking.booking_status === 'confirmed' && <button className="record-payment-btn" type="button" aria-label={`Record payment for ${booking.booking_reference}`} aria-busy={paymentBusy === booking.id} disabled={Boolean(paymentBusy)} onClick={() => void recordOnsitePayment(booking)}><CreditCard size={13}/>{paymentBusy === booking.id ? 'Recording…' : 'Record Payment'}</button>}</td>
           <td><span className={adminCancelled ? 'status-tag status-tag-danger' : booking.booking_status === 'confirmed' || booking.booking_status === 'completed' ? 'status-tag paid' : 'status-tag'}>{adminCancelled ? 'Cancelled by Tourism Office' : String(booking.booking_status).replace(/_/g, ' ')}</span>
             {adminCancelled ? <small className="booking-cancel-detail">{formatCancellationDetail(booking.cancellation_category, booking.cancellation_reason)}</small> : <small>{paymentStateLabel}</small>}</td>
-          <td>{new Date(booking.created_at).toLocaleString()}</td>
+          <td>{manilaDateTime(booking.created_at)}</td>
           {isTourismOffice && <td>{canAdminCancelBooking(booking) ? <button type="button" className="btn btn-danger btn-sm booking-cancel-action-btn" onClick={() => setCancelTarget({ id: booking.id, booking_reference: booking.booking_reference, site_name: bookingSiteName, visitor_name: booking.visitor_name, visitor_count: Number(booking.visitor_count), slot_date: slot?.slot_date ?? null, starts_at: slot?.starts_at ?? null, ends_at: slot?.ends_at ?? null })}>Cancel Booking</button> : <small>—</small>}</td>}
         </tr>;
       })}</tbody></table></div>}
@@ -638,6 +651,7 @@ type ManualPaymentReview = Record<string, any> & { id: string; proof_storage_pat
 function ManualPaymentVerificationPage(props: Props) {
   const [rows, setRows] = useState<ManualPaymentReview[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [reasonErrors, setReasonErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -675,7 +689,13 @@ function ManualPaymentVerificationPage(props: Props) {
   }, [props.notify, props.user?.id, refresh, refreshKey]);
   const review = async (row: ManualPaymentReview, approve: boolean) => {
     const reason = (reasons[row.id] ?? '').trim();
-    if (!approve && !reason) { props.notify('Enter a rejection reason.'); return; }
+    if (!approve && !reason) {
+      setReasonErrors((current) => ({ ...current, [row.id]: 'A rejection reason is required. Tell the visitor why the proof was rejected, then press Reject proof again.' }));
+      document.getElementById(`reject-reason-${row.id}`)?.focus();
+      props.notify('Enter a rejection reason.');
+      return;
+    }
+    setReasonErrors((current) => ({ ...current, [row.id]: '' }));
     setBusy(row.id);
     try {
       const { error } = await db().rpc('review_manual_payment', { p_payment_id: row.id, p_approve: approve, p_rejection_reason: approve ? null : reason });
@@ -691,15 +711,16 @@ function ManualPaymentVerificationPage(props: Props) {
   return <section className="dashboard-page section-wrap"><div className="dash-header"><div><h1>Demo payment <em>verification.</em></h1><p>Review fictional transaction references and visitor-submitted proof. No real money is accepted.</p></div><button className="btn btn-outline" onClick={() => setRefreshKey((value) => value + 1)}><RefreshCw size={15}/> Refresh</button></div>
     {loading && <div className="empty-inline" role="status">Loading payment submissions…</div>}
     {!loading && !rows.length && <div className="empty-card"><BadgeCheck size={26}/><h3>No payments awaiting verification</h3><p>New proof submissions appear here.</p></div>}
-    <div className="manual-payment-review-list">{rows.map((row) => { const booking = Array.isArray(row.booking) ? row.booking[0] : row.booking; const site = Array.isArray(booking?.tourism_sites) ? booking.tourism_sites[0] : booking?.tourism_sites; const slot = Array.isArray(booking?.site_slots) ? booking.site_slots[0] : booking?.site_slots; const isImageProof = /\.(jpe?g|png)$/i.test(row.proof_storage_path); const proofExpanded = Boolean(proofPreviews[row.id]); const visitDatePassed = Boolean(slot?.slot_date && String(slot.slot_date) < phToday()); return <article className="manual-payment-review" key={row.id}>
+    <div className="manual-payment-review-list">{rows.map((row) => { const booking = Array.isArray(row.booking) ? row.booking[0] : row.booking; const site = Array.isArray(booking?.tourism_sites) ? booking.tourism_sites[0] : booking?.tourism_sites; const slot = Array.isArray(booking?.site_slots) ? booking.site_slots[0] : booking?.site_slots; const isImageProof = /\.(jpe?g|png)$/i.test(row.proof_storage_path); const proofExpanded = Boolean(proofPreviews[row.id]); const visitDatePassed = isVisitDatePast(slot?.slot_date); return <article className="manual-payment-review" key={row.id}>
       <div><small>{booking?.booking_reference}</small><h2>{booking?.visitor_name} · {site?.name}</h2><p>{booking?.visitor_email || booking?.visitor_phone} · {slot?.slot_date} {slot?.starts_at ? timeLabel(slot.starts_at) : ''}</p></div>
-      <dl><div><dt>Mode</dt><dd>DEMO · No funds transferred</dd></div><div><dt>Application</dt><dd>{row.payment_application?.toUpperCase()} · Demo</dd></div><div><dt>Simulated amount</dt><dd>{money(Number(row.amount))}</dd></div><div><dt>Demo transaction reference</dt><dd>{row.transaction_reference}</dd></div><div><dt>Submitted</dt><dd>{new Date(row.proof_submitted_at).toLocaleString()}</dd></div></dl>
+      <dl><div><dt>Mode</dt><dd>DEMO · No funds transferred</dd></div><div><dt>Application</dt><dd>{row.payment_application?.toUpperCase()} · Demo</dd></div><div><dt>Simulated amount</dt><dd>{money(Number(row.amount))}</dd></div><div><dt>Demo transaction reference</dt><dd>{row.transaction_reference}</dd></div><div><dt>Submitted</dt><dd>{manilaDateTime(row.proof_submitted_at)}</dd></div></dl>
       {row.proof_url && <div className="manual-payment-proof-preview">
         <button type="button" className="btn btn-outline" aria-expanded={proofExpanded} onClick={() => setProofPreviews((current) => ({ ...current, [row.id]: !current[row.id] }))}>{proofExpanded ? `Hide ${isImageProof ? 'image' : 'PDF'}` : `View ${isImageProof ? 'image' : 'PDF'}`} {isImageProof ? <ImageIcon size={15}/> : <FileText size={15}/>}</button>
         {proofExpanded && (isImageProof ? <img className="manual-payment-proof-image" src={row.proof_url} alt={`Payment proof for ${booking?.booking_reference}`} loading="lazy" decoding="async"/> : <iframe className="manual-payment-proof-pdf" src={row.proof_url} title={`Payment proof for ${booking?.booking_reference}`}/>)}
       </div>}
       {visitDatePassed && <p className="form-error" role="status">The visit date ({slot?.slot_date}) has already passed, so this proof can no longer be verified. Reject it with a reason so the visitor is told.</p>}
-      <label>Rejection reason<textarea value={reasons[row.id] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [row.id]: event.target.value }))} maxLength={1000} rows={2}/></label>
+      <label>Rejection reason <small>(required to reject)</small><textarea id={`reject-reason-${row.id}`} value={reasons[row.id] ?? ''} onChange={(event) => { setReasons((current) => ({ ...current, [row.id]: event.target.value })); if (reasonErrors[row.id]) setReasonErrors((current) => ({ ...current, [row.id]: '' })); }} maxLength={1000} rows={2} aria-required="true" aria-invalid={Boolean(reasonErrors[row.id])} aria-describedby={reasonErrors[row.id] ? `reject-reason-error-${row.id}` : undefined}/></label>
+      {reasonErrors[row.id] && <p id={`reject-reason-error-${row.id}`} className="form-error" role="alert">{reasonErrors[row.id]}</p>}
       <div className="manual-payment-review-actions"><button className="btn btn-outline" disabled={Boolean(busy)} onClick={() => void review(row, false)}>{busy === row.id ? 'Saving…' : 'Reject proof'}</button><button className="btn btn-primary" disabled={Boolean(busy) || visitDatePassed} title={visitDatePassed ? 'The visit date has passed' : undefined} onClick={() => void review(row, true)}>{busy === row.id ? 'Saving…' : 'Verify payment'} <Check size={15}/></button></div>
     </article>; })}</div>
   </section>;
@@ -1685,7 +1706,7 @@ function PeoplePage(props: Props) {
     <div className="schedule-card"><div className="schedule-head"><span><small>BOOKING CANCELLATIONS</small><h3>Cancellation requests</h3></span><ShieldCheck size={18}/></div>
       {loading && <div className="empty-inline">Loading cancellation requests…</div>}
       {!loading && cancellations.map((request) => { const booking = Array.isArray(request.booking) ? request.booking[0] : request.booking; const site = Array.isArray(request.tourism_sites) ? request.tourism_sites[0] : request.tourism_sites; return <div className="request-row" key={request.id}>
-        <div><b>{booking?.visitor_name || booking?.booking_reference || 'Booking'} · {site?.name}</b><small>{request.reason}</small><small>{new Date(request.created_at).toLocaleString()} · {request.request_status}</small></div>
+        <div><b>{booking?.visitor_name || booking?.booking_reference || 'Booking'} · {site?.name}</b><small>{request.reason}</small><small>{manilaDateTime(request.created_at)} · {request.request_status}</small></div>
         {request.request_status === 'pending' && <><label className="request-decision-note">Decision note <span className="field-optional">optional</span><textarea value={decisionNotes[request.id] ?? ''} onChange={(event) => setDecisionNotes((current) => ({ ...current, [request.id]: event.target.value }))} maxLength={1000} rows={2}/></label><div className="request-actions"><button className="btn btn-primary" disabled={actionBusy} onClick={() => void decideCancellation(request, true)}>Approve</button><button className="btn btn-outline" disabled={actionBusy} onClick={() => void decideCancellation(request, false)}>Decline</button></div></>}
       </div>; })}
       {!loading && !cancellations.length && <div className="empty-inline">No cancellation requests.</div>}
@@ -1814,7 +1835,7 @@ function VisitorLogbookPage(props: Props) {
     ...Object.fromEntries(fields.filter((field) => field !== 'fullName').map((field) => [
       ({ address: 'Address', gender: 'Gender', nationality: 'Nationality' }[field]),
       ({ address: record.address, gender: record.gender ?? '', nationality: record.nationality ?? '' }[field as 'address' | 'gender' | 'nationality']),
-    ])), 'Check-in status': record.check_in_status, 'Checked in at': record.checked_in_at ?? '' }));
+    ])), 'Check-in status': checkInStatusLabel(record.check_in_status), 'Checked in at': manilaIsoLocal(record.checked_in_at) }));
   const pageCount = Math.max(1, Math.ceil(total / 50));
   return <section className="dashboard-page section-wrap visitor-logbook"><div className="dash-header"><div><span className="eyebrow"><span className="eyebrow-line"/> {site?.name ?? 'DESTINATION OPERATIONS'}</span>
     <h1>{isVisitorManagement ? <>Visitor <em>records.</em></> : <>Visitor <em>logbook.</em></>}</h1>
@@ -1835,7 +1856,7 @@ function VisitorLogbookPage(props: Props) {
         <td>{dateLabel(record.booking.site_slots.slot_date)}<small>{timeLabel(record.booking.site_slots.starts_at)}</small></td><td>{record.visitor_type}</td>
         {fields.filter((field) => field !== 'fullName').map((field) => <td key={field}>{({ address: record.address, gender: record.gender, nationality: record.nationality }[field] ?? '—')}</td>)}
         <td><span className={record.check_in_status === 'checked_in' ? 'status-tag paid' : 'status-tag'}>{record.check_in_status.replace(/_/g, ' ')}</span></td>
-        <td>{record.checked_in_at ? new Date(record.checked_in_at).toLocaleTimeString() : '—'}</td>
+        <td>{record.checked_in_at ? manilaTime(record.checked_in_at) : '—'}</td>
         {isTourismOffice && <td>{canAdminCancelBooking(record.booking) ? <button type="button" className="btn btn-danger btn-sm booking-cancel-action-btn" onClick={() => setCancelTarget({ id: record.booking.id, booking_reference: record.booking.booking_reference, site_name: site.name, visitor_name: record.booking.visitor_name, visitor_count: Number(record.booking.visitor_count), slot_date: record.booking.site_slots.slot_date, starts_at: record.booking.site_slots.starts_at, ends_at: record.booking.site_slots.ends_at ?? null })}>Cancel Booking</button> : <small>—</small>}</td>}
       </tr>)}</tbody></table></div>}
     {site && <div className="staff-quick"><button className="btn btn-outline" disabled={loading || refreshing || !resultsCurrent || page === 0} onClick={() => setPage((current) => current - 1)}><ArrowLeft size={15}/> Previous</button>
@@ -1888,12 +1909,12 @@ function ReportsPage(props: Props) {
   useEffect(() => { void refresh(); }, [refresh]);
   const summary = (key: string) => metrics.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
   const paymentSummary = (key: string) => paymentMetrics.reduce((sum, row) => sum + Number(row[key] ?? 0), 0);
-  const siteName = (id: string) => props.sites.find((site) => site.id === id)?.name ?? id;
+  const siteName = (id: string) => props.sites.find((site) => site.id === id)?.name ?? 'Unknown destination';
   const gatekeeperStats = props.role === 'gatekeeper';
   return <section className="dashboard-page section-wrap"><div className="dash-header"><div><span className="eyebrow"><span className="eyebrow-line"/> {props.role === 'tourism_office' ? 'TOURISM OFFICE · NETWORK REPORT' : gatekeeperStats ? 'GATEKEEPER · DESTINATION REPORT' : 'SITE ADMIN · DESTINATION REPORT'}</span>
     <h1>{gatekeeperStats ? <>Track visitor <em>trends.</em></> : <>See the recorded <em>picture.</em></>}</h1><p>{gatekeeperStats ? 'Visit-date counts for your assigned destination only.' : 'Activity counts come from booking records. Fee amounts are estimates; payments are not processed here.'}</p></div>
     <div className="header-actions"><label className="month-picker">Month<input type="month" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }}/></label>
-      {props.role === 'tourism_office' && <SiteSelector {...props}/>}<button className="btn btn-outline" disabled={loading || !reportCurrent || !metrics.length} onClick={() => void exportCsv('iliguide-report-' + month + '.csv', metrics.map((row) => ({ ...row, site_name: siteName(row.site_id) })))}><ArrowDownToLine size={15}/> Export</button></div></div>
+      {props.role === 'tourism_office' && <SiteSelector {...props}/>}<button className="btn btn-outline" disabled={loading || !reportCurrent || !metrics.length} onClick={() => void exportCsv('iliguide-report-' + month + '.csv', reportCsvRows(metrics, gatekeeperStats, siteName))}><ArrowDownToLine size={15}/> Export</button></div></div>
     <div className="stats-grid">{(gatekeeperStats
       ? [[summary('expected_visitor_count').toLocaleString(), 'Expected visitors'], [summary('checked_in_visitor_count').toLocaleString(), 'Checked in'], [summary('adult_count').toLocaleString(), 'Adults'], [summary('child_count').toLocaleString(), 'Children']]
       : [[summary('visitor_count').toLocaleString(), 'Visitors'], [summary('online_count').toLocaleString(), 'Online bookings'], [summary('walk_in_count').toLocaleString(), 'Walk-ins'], [paymentSummary('online_paid_count').toLocaleString(), 'Online payments paid'], [paymentSummary('onsite_paid_count').toLocaleString(), 'Onsite payments collected'], [paymentSummary('online_pending_count').toLocaleString(), 'Online payments pending'], [paymentSummary('onsite_pending_count').toLocaleString(), 'Onsite payments due'], [paymentSummary('failed_or_expired_count').toLocaleString(), 'Failed or expired']])
@@ -2586,7 +2607,7 @@ function WalkInPage(props: Props) {
     {site && <div className="walkin-layout"><form className="form-card" onSubmit={(event) => void submit(event)}><div className="card-heading"><span><small>TODAY · ASIA/MANILA</small><h3>Visitor details</h3></span><Users size={18}/></div>
       <label>Visit slot<select value={slotId} onChange={(event) => setSlotId(event.target.value)} required><option value="">Choose a current slot</option>{slotOptions.map((slot) => <option value={slot.slot_id} key={slot.slot_id}>{timeLabel(slot.starts_at)} – {timeLabel(slot.ends_at)}</option>)}</select></label>
       <p className="field-hint">Daily limit: {site.daily_capacity ?? 'not set'} visitors total, shared across all times.</p>
-      {slotsLoading ? <p className="field-hint" role="status">Checking today’s visit slots…</p> : !slotOptions.length && <p className="field-hint">No available slots are listed for today.</p>}
+      {slotsLoading ? <p className="field-hint" role="status">Checking today’s visit slots…</p> : !slotOptions.length && <p className="field-hint" role="status">No visit slot is open for today. This usually means the destination is closed today, today’s hours have ended, or no slots were generated. Ask the site administrator to check Schedule (operating hours and slots), then reload this page.</p>}
       <label>Booking contact name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={120}/></label>
       <div className="form-two"><label>Email<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} maxLength={254}/></label><label>Phone<input type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={40}/></label></div>
       <div className="form-two"><label>Adults<input type="number" min="1" max={maxWalkInVisitors} value={form.adults} onChange={(event) => { const parsed = Number.parseInt(event.target.value, 10); const adults = Math.max(1, Math.min(maxWalkInVisitors, Number.isNaN(parsed) ? 1 : parsed)); const children = Math.min(form.children, maxWalkInVisitors - adults); setForm({ ...form, adults, children, pwd: Math.min(form.pwd, adults + children) }); }} required/></label><label>Children<input type="number" min="0" max={maxWalkInVisitors - form.adults} value={form.children} onChange={(event) => { const parsed = Number.parseInt(event.target.value, 10); const children = Math.max(0, Math.min(maxWalkInVisitors - form.adults, Number.isNaN(parsed) ? 0 : parsed)); setForm({ ...form, children, pwd: Math.min(form.pwd, form.adults + children) }); }} required/></label></div>
