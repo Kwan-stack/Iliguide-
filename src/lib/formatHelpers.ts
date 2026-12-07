@@ -76,3 +76,36 @@ export function isValidOptionalPhone(phone: string): boolean {
   const digits = trimmed.replace(/\D/g, '');
   return digits.length >= 7 && digits.length <= 15;
 }
+
+const MANILA_TIME_ZONE = 'Asia/Manila';
+
+function validDate(value: string | null | undefined): Date | null {
+  if (!value || typeof value !== 'string') return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/** Date and time of a stored timestamp, always in Philippine time (UTC+8). */
+export function manilaDateTime(value: string | null | undefined): string {
+  const parsed = validDate(value);
+  if (!parsed) return '—';
+  return new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: MANILA_TIME_ZONE }).format(parsed);
+}
+
+/** Clock time of a stored timestamp, always in Philippine time (UTC+8). */
+export function manilaTime(value: string | null | undefined): string {
+  const parsed = validDate(value);
+  if (!parsed) return '—';
+  return new Intl.DateTimeFormat('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: MANILA_TIME_ZONE }).format(parsed);
+}
+
+/** Sortable "YYYY-MM-DD HH:mm" in Philippine time, for CSV exports. */
+export function manilaIsoLocal(value: string | null | undefined): string {
+  const parsed = validDate(value);
+  if (!parsed) return '';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: MANILA_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(parsed).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}

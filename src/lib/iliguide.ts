@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
-import { calculateBookingTotal, dateLabel, escapeCsvCell, isValidOptionalPhone, money, monthDateRange, timeLabel } from './formatHelpers';
+import { calculateBookingTotal, dateLabel, escapeCsvCell, isValidOptionalPhone, manilaDateTime, manilaIsoLocal, manilaTime, money, monthDateRange, timeLabel } from './formatHelpers';
 
-export { calculateBookingTotal, dateLabel, escapeCsvCell, isValidOptionalPhone, money, monthDateRange, timeLabel };
+export { calculateBookingTotal, dateLabel, escapeCsvCell, isValidOptionalPhone, manilaDateTime, manilaIsoLocal, manilaTime, money, monthDateRange, timeLabel };
 
 export type Role = 'visitor' | 'gatekeeper' | 'site_admin' | 'tourism_office';
 export type Profile = {
