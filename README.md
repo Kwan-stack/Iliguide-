@@ -64,19 +64,12 @@ The current online option is a demo. It does not call a payment provider or move
 pnpm run build
 ```
 
-# USER CREDENTIALS 
+# Demo accounts
 
-| Role | Email |
-|---|---|
-| Tourism Office | ecotrack.office.demo@gov.ph | Princessgaily@1 
-| Site administrator | ecotrack.siteadmin.demo@gov.ph | Princessgaily@2
-| Gatekeeper | ecotrack.gatekeeper.demo@gov.ph | Princessgaily@3
-| Visitor | ecotrack.visitor.demo@example.com | Princessgaily@4
-|Visitor| ruthbush101@gmail.com| Princessgaily@823
-Tinago gatekeeper | esthervan39@gmail.com | princessgaily9@
-Sikyup gatekeeper |esthervan39+sikyup@gmail.com| esthervansikyup2
-Mimbalot gatekeeper |esthervan39+mimbalot@gmail.com| esthervanmimbalot3
-Timoga gatekeeper |esthervan39+timoga@gmail.com| esthervantimoga4
+Demo logins are not published in this repository. Ask the project team for the role accounts
+(Tourism Office, Site administrator, the four Gatekeepers and a Visitor), or create a visitor
+account from the sign-up page. Staff accounts are created by invitation, see
+`supabase/bootstrap_tourism_office.sql` and the `invite-staff` function.
 
 Visitor: https://iliguide-7yzgn8irv-kwan24.vercel.app/
 
