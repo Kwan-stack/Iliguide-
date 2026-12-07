@@ -638,6 +638,7 @@ type ManualPaymentReview = Record<string, any> & { id: string; proof_storage_pat
 function ManualPaymentVerificationPage(props: Props) {
   const [rows, setRows] = useState<ManualPaymentReview[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [reasonErrors, setReasonErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -675,7 +676,13 @@ function ManualPaymentVerificationPage(props: Props) {
   }, [props.notify, props.user?.id, refresh, refreshKey]);
   const review = async (row: ManualPaymentReview, approve: boolean) => {
     const reason = (reasons[row.id] ?? '').trim();
-    if (!approve && !reason) { props.notify('Enter a rejection reason.'); return; }
+    if (!approve && !reason) {
+      setReasonErrors((current) => ({ ...current, [row.id]: 'A rejection reason is required. Tell the visitor why the proof was rejected, then press Reject proof again.' }));
+      document.getElementById(`reject-reason-${row.id}`)?.focus();
+      props.notify('Enter a rejection reason.');
+      return;
+    }
+    setReasonErrors((current) => ({ ...current, [row.id]: '' }));
     setBusy(row.id);
     try {
       const { error } = await db().rpc('review_manual_payment', { p_payment_id: row.id, p_approve: approve, p_rejection_reason: approve ? null : reason });
@@ -698,7 +705,8 @@ function ManualPaymentVerificationPage(props: Props) {
         <button type="button" className="btn btn-outline" aria-expanded={proofExpanded} onClick={() => setProofPreviews((current) => ({ ...current, [row.id]: !current[row.id] }))}>{proofExpanded ? `Hide ${isImageProof ? 'image' : 'PDF'}` : `View ${isImageProof ? 'image' : 'PDF'}`} {isImageProof ? <ImageIcon size={15}/> : <FileText size={15}/>}</button>
         {proofExpanded && (isImageProof ? <img className="manual-payment-proof-image" src={row.proof_url} alt={`Payment proof for ${booking?.booking_reference}`} loading="lazy" decoding="async"/> : <iframe className="manual-payment-proof-pdf" src={row.proof_url} title={`Payment proof for ${booking?.booking_reference}`}/>)}
       </div>}
-      <label>Rejection reason<textarea value={reasons[row.id] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [row.id]: event.target.value }))} maxLength={1000} rows={2}/></label>
+      <label>Rejection reason <small>(required to reject)</small><textarea id={`reject-reason-${row.id}`} value={reasons[row.id] ?? ''} onChange={(event) => { setReasons((current) => ({ ...current, [row.id]: event.target.value })); if (reasonErrors[row.id]) setReasonErrors((current) => ({ ...current, [row.id]: '' })); }} maxLength={1000} rows={2} aria-required="true" aria-invalid={Boolean(reasonErrors[row.id])} aria-describedby={reasonErrors[row.id] ? `reject-reason-error-${row.id}` : undefined}/></label>
+      {reasonErrors[row.id] && <p id={`reject-reason-error-${row.id}`} className="form-error" role="alert">{reasonErrors[row.id]}</p>}
       <div className="manual-payment-review-actions"><button className="btn btn-outline" disabled={Boolean(busy)} onClick={() => void review(row, false)}>{busy === row.id ? 'Saving…' : 'Reject proof'}</button><button className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void review(row, true)}>{busy === row.id ? 'Saving…' : 'Verify payment'} <Check size={15}/></button></div>
     </article>; })}</div>
   </section>;
