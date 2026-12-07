@@ -138,6 +138,7 @@ export type Booking = {
   cancelled_by?: string | null;
   cancelled_at?: string | null;
   attendance?: BookingAttendance;
+  pwd_reviews?: { status: string; reason: string | null }[];
 };
 export type CreatedHold = {
   booking_id: string;
@@ -366,6 +367,16 @@ export async function loadOwnBookings(): Promise<Booking[]> {
     entered_count: Number(row.entered_count), exited_count: Number(row.exited_count), active_count: Number(row.active_count),
     entered_at: row.entered_at, exited_at: row.exited_at,
   }]));
+  // Visitors can read their own PWD reviews (RLS). A failure here must never break My bookings.
+  const pwdByBooking = new Map<string, { status: string; reason: string | null }[]>();
+  try {
+    const { data: pwdRows } = await db().from('reservation_pwd_verifications').select('booking_id, verification_status, review_reason');
+    for (const row of (pwdRows ?? []) as Record<string, string | null>[]) {
+      const list = pwdByBooking.get(String(row.booking_id)) ?? [];
+      list.push({ status: String(row.verification_status), reason: row.review_reason ?? null });
+      pwdByBooking.set(String(row.booking_id), list);
+    }
+  } catch { /* optional detail */ }
   return (data ?? []).map((row: any) => {
     const manualPayment = (row.payments ?? []).find((payment: Record<string, string>) => payment.provider === 'manual');
     const paidPayment = (row.payments ?? []).find((payment: Record<string, string>) => payment.payment_status === 'paid');
@@ -402,6 +413,7 @@ export async function loadOwnBookings(): Promise<Booking[]> {
     cancelled_by: row.cancelled_by ?? null,
     cancelled_at: row.cancelled_at ?? null,
     attendance: attendanceByBooking.get(row.id),
+    pwd_reviews: pwdByBooking.get(row.id),
   });
   }) as Booking[];
 }

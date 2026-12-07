@@ -383,6 +383,7 @@ function ReservationsPage(props: Props) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [paymentBusy, setPaymentBusy] = useState('');
   const [pwdReviewBusy, setPwdReviewBusy] = useState('');
+  const [pwdRejecting, setPwdRejecting] = useState<{ id: string; reason: string; error: string } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<AdminCancelTarget | null>(null);
   const [total, setTotal] = useState(0);
   const gatekeeperSite = isTourismOffice ? undefined : assignedGatekeeperSite(props);
@@ -448,16 +449,20 @@ function ReservationsPage(props: Props) {
       else props.notify('Allow pop-ups to view this private PWD ID photo.');
     } catch (error) { tab?.close(); props.notify(error instanceof Error ? error.message : 'Could not open the private PWD ID photo.'); }
   };
-  const reviewPwd = async (record: Record<string, any>, status: 'verified' | 'rejected') => {
+  const reviewPwd = async (record: Record<string, any>, status: 'verified' | 'rejected', rejectionReason = '') => {
     if (pwdReviewBusy) return;
-    const reason = status === 'rejected' ? window.prompt('Reason for rejecting this PWD document?') : null;
-    if (status === 'rejected' && !reason?.trim()) return;
+    const reason = status === 'rejected' ? rejectionReason.trim() : null;
+    if (status === 'rejected' && (reason?.length ?? 0) < 2) {
+      setPwdRejecting({ id: record.id, reason: rejectionReason, error: 'Enter a rejection reason (at least 2 characters). The visitor will see it.' });
+      return;
+    }
     if (status === 'verified' && !window.confirm('Confirm the presented PWD ID matches this visitor?')) return;
     setPwdReviewBusy(record.id);
     try {
       const { error } = await db().rpc('review_pwd_verification', { p_verification_id: record.id, p_status: status, p_reason: reason });
       if (error) throw error;
-      props.notify(status === 'verified' ? 'PWD ID marked verified.' : 'PWD ID marked rejected.');
+      props.notify(status === 'verified' ? 'PWD ID marked verified.' : 'PWD ID marked rejected. The visitor was notified.');
+      setPwdRejecting(null);
       setRefreshKey((current) => current + 1);
     } catch (error) { props.notify(error instanceof Error ? error.message : 'Could not update PWD verification.'); }
     finally { setPwdReviewBusy(''); }
@@ -504,7 +509,12 @@ function ReservationsPage(props: Props) {
               {bookingSiteSlug && requiredVisitorFields(bookingSiteSlug).includes('nationality') && <small>Nationality: {visitor.nationality ?? '—'}</small>}
               {pwd && <><small>PWD discount claimed · {pwd.disability_category.replace(/_/g, ' ')} · {String(pwd.verification_status).replace(/_/g, ' ')}</small>{pwd.review_reason && <small>Review reason: {pwd.review_reason}</small>}<small>Private ID retained through {dateLabel(pwd.delete_after)}.</small>
                 <button className="link-btn" onClick={() => void viewPwdId(pwd.image_path)}>View private PWD ID</button>
-                {pwd.verification_status === 'pending_verification' && <span className="pwd-review-actions"><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => void reviewPwd(pwd, 'verified')}>Verify ID</button><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => void reviewPwd(pwd, 'rejected')}>{pwdReviewBusy === pwd.id ? 'Saving…' : 'Reject'}</button></span>}
+                {pwd.verification_status === 'pending_verification' && <span className="pwd-review-actions"><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => void reviewPwd(pwd, 'verified')}>Verify ID</button><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => setPwdRejecting({ id: pwd.id, reason: '', error: '' })}>Reject</button></span>}
+                {pwd.verification_status === 'pending_verification' && pwdRejecting && pwdRejecting.id === pwd.id && <span className="pwd-reject-form">
+                  <label>Rejection reason <small>(required, shown to the visitor)</small><textarea value={pwdRejecting.reason} maxLength={300} rows={2} aria-required="true" aria-invalid={Boolean(pwdRejecting.error)} onChange={(event) => setPwdRejecting({ id: pwd.id, reason: event.target.value, error: '' })}/></label>
+                  {pwdRejecting.error && <p className="form-error" role="alert">{pwdRejecting.error}</p>}
+                  <span className="pwd-review-actions"><button className="btn btn-primary btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => void reviewPwd(pwd, 'rejected', pwdRejecting.reason)}>{pwdReviewBusy === pwd.id ? 'Saving…' : 'Confirm rejection'}</button><button className="btn btn-outline btn-sm" disabled={Boolean(pwdReviewBusy)} onClick={() => setPwdRejecting(null)}>Cancel</button></span>
+                </span>}
                 {(props.role === 'tourism_office' || props.role === 'site_admin') && pwd.delete_after <= new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date()) && <button className="link-btn" disabled={Boolean(pwdReviewBusy)} onClick={() => void deleteExpiredPwd(pwd)}>{pwdReviewBusy === pwd.id ? 'Deleting…' : 'Delete expired ID'}</button>}</>}
               <small>{visitor.check_in_status === 'checked_in' ? 'Checked in' : 'Not checked in'}</small>
             </article>; })}</div></details></td>
