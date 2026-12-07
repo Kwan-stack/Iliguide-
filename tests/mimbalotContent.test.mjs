@@ -88,6 +88,22 @@ test('buildDestinationShowcase creates 4 scannable quick facts, highlights, and 
   assert.equal(showcase.advisory.tone, 'info');
 });
 
+test('buildDestinationShowcase never presents an estimate as a visitor limit (W16-G1, W16-G2)', () => {
+  const showcase = mimbalot.buildDestinationShowcase(
+    { ...mimbalotSite, daily_capacity: 8 },
+    {
+      site_id: 'site-mimbalot', current_visitor_count: 3, arrivals_today: 4, departures_today: 1,
+      last_recorded_at: null, calculated_at: '2026-11-30T08:00:00Z',
+      approved_visitor_limit: null, capacity_estimate: 80,
+      near_threshold_percent: 70, almost_threshold_percent: 85, critical_threshold_percent: 95,
+    },
+    '2026-11-30',
+  );
+  const fact = showcase.quickFacts.find((item) => item.id === 'occupancy');
+  assert.equal(fact.value, '3 onsite');
+  assert.equal(fact.detail, 'No approved limit set');
+  assert.ok(!JSON.stringify(showcase.quickFacts).includes('Daily limit'));
+});
 test('buildDestinationShowcase surfaces active weather closure as warning advisory', () => {
   const closedSite = {
     ...mimbalotSite,

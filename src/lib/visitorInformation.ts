@@ -14,6 +14,19 @@ export const emptyVisitorInformation = (count: number): VisitorInformation[] =>
 export const resizeVisitorInformation = (visitors: VisitorInformation[], count: number): VisitorInformation[] =>
   Array.from({ length: count }, (_, index) => visitors[index] ?? emptyVisitorInformation(1)[0]);
 
+/** Number of visitors currently ticked as PWD. The checkboxes are the source of truth for the PWD count. */
+export const pwdClaimCount = (visitors: VisitorInformation[]): number => visitors.filter((visitor) => visitor.isPwd).length;
+
+/** When the PWD number box is lowered below the ticked visitors, untick the last ones so both agree (W22-G1). */
+export const reconcilePwdSelection = (visitors: VisitorInformation[], count: number): VisitorInformation[] => {
+  let remaining = Math.max(0, count);
+  return visitors.map((visitor) => {
+    if (!visitor.isPwd) return visitor;
+    if (remaining > 0) { remaining -= 1; return visitor; }
+    return { ...visitor, isPwd: false, disabilityCategory: '', pwdIdPhoto: null, pwdIdPreview: '' };
+  });
+};
+
 export const pwdVisitorInformationComplete = (visitors: VisitorInformation[], pwdCount: number, enabled: boolean): boolean => {
   if (!enabled) return pwdCount === 0;
   const claims = visitors.filter((visitor) => visitor.isPwd);

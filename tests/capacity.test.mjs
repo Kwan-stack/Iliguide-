@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../src/lib/capacity.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-const { capacityStatus, operatingStatus, scheduledCapacityStatus } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const { capacityStatus, operatingStatus, scheduledCapacityStatus, visitorLimitText, bookingSpacesText, NO_APPROVED_LIMIT_TEXT } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 const occupancy = (count, limit = 100) => ({ current_visitor_count: count, approved_visitor_limit: limit });
 
 test('crowd levels use raw recorded occupancy and keep 95% distinct from the approved maximum', () => {
@@ -39,4 +39,18 @@ test('operating status respects hours, exceptions and closures', () => {
   assert.equal(operatingStatus(site, now), 'Open now');
   assert.equal(operatingStatus({ ...site, operating_exceptions: [{ exception_date: '2026-11-22', is_closed: true, opens_at: null, closes_at: null }] }, now), 'Closed now');
   assert.equal(operatingStatus({ ...site, closures: [{ starts_on: '2026-11-22', ends_on: '2026-11-22', starts_at: null, ends_at: null }] }, now), 'Closed now');
+});
+
+test('one label rule: an approved limit is named, an estimate or nothing reads "No approved limit set" (W16-G1, W16-G2)', () => {
+  assert.equal(visitorLimitText(capacityStatus(occupancy(5, 200))), '200 approved visitor limit');
+  assert.equal(visitorLimitText(capacityStatus({ ...occupancy(5, null), estimated_live_capacity: 576 })), 'No approved limit set');
+  assert.equal(visitorLimitText(capacityStatus(occupancy(5, null))), NO_APPROVED_LIMIT_TEXT);
+  assert.equal(visitorLimitText(capacityStatus(null)), 'No approved limit set');
+  assert.equal(visitorLimitText({ limit: 0, basis: 'approved' }), 'No approved limit set');
+});
+
+test('slot capacity is only ever worded as booking spaces', () => {
+  assert.equal(bookingSpacesText(150, ' for 2026-12-07'), '150 booking spaces for 2026-12-07');
+  assert.equal(bookingSpacesText(-3), '0 booking spaces');
+  assert.equal(bookingSpacesText(null), '— booking spaces');
 });
