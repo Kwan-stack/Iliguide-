@@ -61,10 +61,11 @@ function statusFor(site: Site, mode: Mode, live: LiveOccupancy | null, planned: 
   const spaces = Math.max(0, Math.min(capacity.remaining_bookable_capacity, slotSpaces));
   const percent = selectedSlot === 'any' ? capacity.projected_visitor_count * 100 / capacityInfo.limit
     : slotCapacity > 0 ? (slotCapacity - slotSpaces) * 100 / slotCapacity : null;
-  const level: MapLevel = spaces === 0 ? 'full' : percent == null ? 'unknown' : classify(percent, capacity);
+  const level: MapLevel = percent == null ? 'unknown' : classify(percent, capacity);
   const fitsGroup = spaces >= groupSize;
-  const displayedLevel = spaces === 0 ? 'full' : fitsGroup ? level : 'unavailable';
-  return { level: displayedLevel, label: displayedLevel === 'unavailable' ? 'No slot fits your group' : levelName(displayedLevel), percent,
+  const displayedLevel = level === 'full' || fitsGroup ? level : 'unavailable';
+  const label = displayedLevel === 'unavailable' ? spaces === 0 ? 'No bookable spaces' : 'No slot fits your group' : levelName(displayedLevel);
+  return { level: displayedLevel, label, percent,
     limit: selectedSlot === 'any' ? capacityInfo.limit : slotCapacity, count: selectedSlot === 'any' ? capacity.projected_visitor_count : slotCapacity - slotSpaces,
     spaces, basis: selectedSlot === 'any' ? capacityInfo.basis : 'slot', fitsGroup, slotCapacity };
 }
@@ -153,8 +154,8 @@ export default function DestinationLocator({ sites, audience = 'visitor', openSi
     visibleSites.forEach((site) => {
       const status = statusById[site.id];
       const position: L.LatLngTuple = [site.latitude!, site.longitude!];
-      if (heatMode && status.percent != null && !['unknown', 'unavailable'].includes(status.level)) L.marker(position, {
-        icon: L.divIcon({ className: `site-heat site-heat-${status.level}`, html: '<span></span>', iconSize: [112, 112], iconAnchor: [56, 56] }), interactive: false,
+      if (heatMode && status.percent != null && status.level !== 'unknown') L.marker(position, {
+        icon: L.divIcon({ className: `site-heat site-heat-${classify(status.percent, mode === 'planned' ? planned.rows[site.id]?.capacity : feed.rows[site.id])}`, html: '<span></span>', iconSize: [112, 112], iconAnchor: [56, 56] }), interactive: false,
       }).addTo(layers);
       const percentText = status.percent == null ? '—' : formatCapacityPercent(status.percent);
       const live = feed.rows[site.id];
@@ -258,7 +259,7 @@ export default function DestinationLocator({ sites, audience = 'visitor', openSi
           <div className="locator-selected-foot"><span>{selectedOperating}</span><span>Updated {formattedUpdate}</span></div>
           {selectedStatus.level === 'critical' && <p className="locator-warning locator-warning-critical"><b>{mode === 'live' ? 'Current physical occupancy:' : 'Projected booking utilization:'}</b> This destination is approaching its maximum visitor capacity. Consider exploring alternative destinations for a more comfortable and sustainable travel experience.</p>}
           {selectedStatus.level === 'full' && <p className="locator-warning locator-warning-full"><b>{mode === 'live' ? 'Current physical occupancy:' : 'Projected booking utilization:'}</b> This destination has reached its maximum capacity for the selected schedule. Please choose another available schedule or explore alternative destinations.</p>}
-          {mode === 'planned' && selectedStatus.level === 'unavailable' && <p className="locator-warning"><b>Booking availability:</b> {selectedStatus.label}. No suitable open booking slot fits this group on the selected date.</p>}
+          {mode === 'planned' && selectedStatus.level === 'unavailable' && <p className="locator-warning"><b>Booking availability:</b> {selectedStatus.label}. Try another date or time slot.</p>}
           {selectedStatus.level === 'unknown' && <p className="locator-warning">Capacity unavailable. No reliable utilization estimate shown.</p>}
           {audience === 'visitor' && <div className="locator-selected-actions"><button type="button" className="btn btn-outline btn-sm" onClick={() => openSite?.(selected)}>View Destination</button><button type="button" className="btn btn-primary btn-sm" disabled={!canBookSelected} onClick={() => bookSite?.(selected, recommendationTime?.split('|')[0])}>Book Now</button></div>}
           <OccupancyPanel site={selected} sites={sites} onOpen={openSite ?? (() => {})} onBook={(site) => bookSite?.(site, recommendationTime?.split('|')[0])} visitDate={visitDate} setVisitDate={setVisitDate} visitorCount={groupSize} capacityView={mode} recommendationsOnly={audience === 'visitor'} recommendationTime={recommendationTime} recommendationsRequested={recommendationsRequested} liveFeed={feed} allowVisitorActions={audience === 'visitor'}/>
