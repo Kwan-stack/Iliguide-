@@ -689,6 +689,11 @@ function ManualPaymentVerificationPage(props: Props) {
   }, [props.notify, props.user?.id, refresh, refreshKey]);
   const review = async (row: ManualPaymentReview, approve: boolean) => {
     const reason = (reasons[row.id] ?? '').trim();
+    if (approve) {
+      const pastBooking = Array.isArray(row.booking) ? row.booking[0] : row.booking;
+      const pastSlot = Array.isArray(pastBooking?.site_slots) ? pastBooking.site_slots[0] : pastBooking?.site_slots;
+      if (isVisitDatePast(pastSlot?.slot_date)) { props.notify('The visit date has passed. Reject this proof with a reason instead.'); return; }
+    }
     if (!approve && !reason) {
       setReasonErrors((current) => ({ ...current, [row.id]: 'A rejection reason is required. Tell the visitor why the proof was rejected, then press Reject proof again.' }));
       document.getElementById(`reject-reason-${row.id}`)?.focus();
