@@ -27,6 +27,18 @@ export function capacityStatus(occupancy: LiveOccupancy | null | undefined) {
   return { level, percent, label, limit, basis };
 }
 
+export const NO_APPROVED_LIMIT_TEXT = 'No approved limit set';
+/** One rule for every screen (W16-G1, W16-G2): name a visitor limit only when the Office has approved one. An estimate is never shown as a limit. */
+export function visitorLimitText(status: { limit: number | null; basis: 'approved' | 'estimate' | 'none' }) {
+  return status.basis === 'approved' && status.limit != null && status.limit > 0
+    ? `${status.limit.toLocaleString()} approved visitor limit`
+    : NO_APPROVED_LIMIT_TEXT;
+}
+/** Slot capacity is only ever called "booking spaces", never a visitor limit. */
+export function bookingSpacesText(spaces: number | null | undefined, suffix = '') {
+  return `${spaces == null ? '—' : Math.max(0, spaces).toLocaleString()} booking spaces${suffix}`;
+}
+
 export function scheduledCapacityStatus(snapshot: SiteCapacityForDate | null | undefined) {
   return snapshot ? capacityStatus({ ...snapshot, current_visitor_count: snapshot.projected_visitor_count }) : capacityStatus(null);
 }
