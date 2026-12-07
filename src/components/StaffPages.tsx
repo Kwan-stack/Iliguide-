@@ -2516,7 +2516,7 @@ function WalkInPage(props: Props) {
   const total = site
     ? calculateBookingTotal(site.adult_fee, site.child_fee, site.pwd_discount_percent, form.adults, form.children, form.pwd)
     : 0;
-  const maxWalkInVisitors = site?.slug === 'sikyop-agri-tourism-adventure' ? Math.min(19, site.max_per_booking) : site?.max_per_booking ?? 20;
+  const maxWalkInVisitors = site?.max_per_booking ?? 20;
   const walkInReady = Boolean(site && !props.busy && !slotsLoading && slots.some((slot) => slot.slot_id === slotId) && paymentMethod && !bookingContactError(form.name, form.email, form.phone) && visitorInformationComplete(visitorRecords, site.slug));
   useEffect(() => {
     setVisitorRecords((current) => resizeVisitorInformation(current, form.adults + form.children));
