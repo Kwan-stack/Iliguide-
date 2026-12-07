@@ -409,3 +409,9 @@ body{min-width:0}@media(max-width:760px){html,body,#root,.app-shell,.office-app-
   .header-actions .btn,.header-auth-login{padding:0 12px}
 }
 
+
+.visitor-pwd-notice{margin:10px 0;padding:10px 12px;border-radius:8px;font-size:11px;line-height:1.5;background:#eef6f8;color:#27505c}
+.visitor-pwd-notice-rejected{background:#fff1ef;border:1px solid #f2cfcb;color:#a33b36}
+.visitor-pwd-notice-pending{background:#fff9ef;color:#72511d}
+.visitor-pwd-notice-verified{background:#e5f6ee;color:#1b8457}
+.pwd-reject-form{display:grid;gap:6px;margin-top:6px}.pwd-reject-form label{display:grid;gap:4px;font-size:10px;font-weight:700}

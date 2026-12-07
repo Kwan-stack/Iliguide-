@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { filterVisitorBookings, matchesBookingTab, type BookingTab } from '../lib/visitorBookingFilters';
 import { bookingStatusLabel, paymentStatusLabel } from '../lib/paymentStatus';
+import { pwdReviewNotice } from '../lib/pwdReviewNotice';
 import { canIssueVisitorTicket } from '../lib/visitorPlanning';
 import { useSilentLoad } from '../lib/useSilentLoad';
 import { getAuthOrigin } from '../lib/authRedirect';
@@ -240,6 +241,7 @@ function BookingRecord({ booking, token, onTicket, onConfirmation, onBrowseAlter
   showTicketAction?: boolean; showCompletedStatus?: boolean;
 }) {
   const adminCancelled = isAdminCancelledBooking(booking);
+  const pwdNotice = pwdReviewNotice(booking.pwd_reviews);
   const canCancel = booking.booking_status === 'confirmed' && booking.cancellation_cutoff_at
     && new Date(booking.cancellation_cutoff_at).getTime() > Date.now();
   const [attendance, setAttendance] = useState(booking.attendance ?? null);
@@ -271,6 +273,7 @@ function BookingRecord({ booking, token, onTicket, onConfirmation, onBrowseAlter
         </div>
       </div>
     </div>}
+    {pwdNotice && <p className={`visitor-pwd-notice visitor-pwd-notice-${pwdNotice.tone}`} role="status">{pwdNotice.text}</p>}
     <div className="booking-detail-facts"><span><small>VISITORS</small><b>{booking.adult_count} adult{booking.adult_count === 1 ? '' : 's'}, {booking.child_count} child{booking.child_count === 1 ? '' : 'ren'}{booking.pwd_count ? `, ${booking.pwd_count} PWD` : ''}</b></span><span><small>PAYMENT METHOD</small><b>{booking.payment_method === 'onsite' ? 'Pay onsite' : 'Online'}</b></span>
       <span><small>{booking.payment_status === 'not_required' ? 'ESTIMATED FEES' : 'TOTAL'}</small><b>{money(booking.total_amount)}</b></span><span><small>REFERENCE</small><b>{booking.booking_reference}</b></span></div>
     {booking.booking_status === 'completed' && <section className="completed-visit-details" aria-labelledby={`visit-details-${booking.booking_id}`}>
@@ -296,6 +299,7 @@ function BookingRecord({ booking, token, onTicket, onConfirmation, onBrowseAlter
 
 type TicketAttendance = { visitor_count: number; entered_count: number; exited_count: number; active_count: number; entered_at: string | null; exited_at: string | null; booking_status: string };
 function TicketView({ booking, ticket, userId, configured, notify, onConfirmation, onBrowseAlternatives }: { booking: Booking; ticket: Ticket; userId: string | null; configured: boolean; notify: (message: string) => void; onConfirmation: (reference: string) => void; onBrowseAlternatives: () => void }) {
+  const pwdNotice = pwdReviewNotice(booking.pwd_reviews);
   const [attendance, setAttendance] = useState<TicketAttendance | null>(null);
   const [attendanceLoaded, setAttendanceLoaded] = useState(false);
   const [offlineFallback, setOfflineFallback] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -450,6 +454,7 @@ function TicketView({ booking, ticket, userId, configured, notify, onConfirmatio
     <p>{isExitOnly ? 'Ticket purpose: Exit only. Your entry has been successfully recorded. Present this ticket to the gatekeeper when leaving the destination.' : 'Present this QR code to the gatekeeper when you arrive.'}</p><div className="ticket-divider"/>
     {offlineFallback && <div className="ticket-offline-banner" role="status"><WifiOff size={16} aria-hidden="true"/><span>Offline QR copy ready for gate entry · Live attendance refreshes automatically when signal returns.</span></div>}
     {attendanceState && <section className={`ticket-attendance ticket-attendance-${attendanceState.tone}`} aria-live="polite"><b>{attendanceState.label}</b><span>{attendance?.entered_count} admitted · {attendance?.active_count} inside · {Math.max(0, (attendance?.visitor_count ?? 0) - (attendance?.entered_count ?? 0))} awaiting entry · {attendance?.exited_count} exited</span>{attendance?.entered_at && <small>First entry · {timestampTimeLabel(attendance.entered_at)}</small>}{attendance?.exited_at && <small>Latest exit · {timestampTimeLabel(attendance.exited_at)}</small>}</section>}
+    {pwdNotice && <p className={`visitor-pwd-notice visitor-pwd-notice-${pwdNotice.tone}`} role="status">{pwdNotice.text}</p>}
     <div className="ticket-data"><span>BOOKING REFERENCE<b>{booking.booking_reference}</b></span><span>VISITOR NAME<b>{ticket.booking.visitor_name}</b></span>
       <span>VISITOR COUNT<b>{ticket.booking.visitor_count}</b></span><span>VISIT DATE<b>{dateLabel(ticket.booking.slot_date)}</b></span>
       <span>{booking.payment_status === 'not_required' ? 'ESTIMATED FEE' : 'ADMISSION'}<b>{money(ticket.booking.total_amount)}</b></span></div></div>
