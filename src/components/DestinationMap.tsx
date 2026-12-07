@@ -3,7 +3,7 @@ import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ArrowUpRight, Layers, MapPin, Wifi } from 'lucide-react';
 import { type LiveOccupancy, type Site } from '../lib/iliguide';
-import { capacityHeatOpacity, capacityStatus, formatCapacityPercent } from '../lib/capacity';
+import { capacityHeatOpacity, capacityStatus, formatCapacityPercent, NO_APPROVED_LIMIT_TEXT } from '../lib/capacity';
 import { useLiveCapacity } from '../lib/useLiveCapacity';
 import { useDisplayPreferences } from './DisplayPreferencesContext';
 import './DestinationMap.css';
@@ -166,7 +166,7 @@ export default function DestinationMap({ site, zones = noZones, occupancy, compa
         {coordinateSource && <p className="destination-map-source-note">{coordinateSource.note} <a href={coordinateSource.url} target="_blank" rel="noopener noreferrer">{coordinateSource.label} <ArrowUpRight size={12}/></a></p>}
         <div className="destination-map-legend">
           {zoneCount > 0 && <span><i className="map-legend-zone"/>Approved site zones</span>}
-          {occupancyState === 'ready' && <><span><i className={`map-legend-level map-legend-${status.level}`}/>{status.label}{status.percent != null ? ` · ${count} / ${status.limit} approved limit (${formatCapacityPercent(status.percent)})` : ''}</span>{status.percent != null && <span><i className="map-legend-heat"/>Site-wide capacity heat</span>}</>}
+          {occupancyState === 'ready' && <><span><i className={`map-legend-level map-legend-${status.level}`}/>{status.label}{status.percent != null ? (status.basis === 'approved' ? ` · ${count} / ${status.limit} approved limit (${formatCapacityPercent(status.percent)})` : ` · ${NO_APPROVED_LIMIT_TEXT}`) : ''}</span>{status.percent != null && <span><i className="map-legend-heat"/>Site-wide capacity heat</span>}</>}
           {occupancyState === 'loading' && <span><i className="map-legend-empty"/>Loading attendance</span>}
           {occupancyState === 'unavailable' && <span><i className="map-legend-empty"/>Attendance unavailable</span>}
           {!zoneCount && <span><Layers size={13}/> No approved zone boundaries recorded</span>}

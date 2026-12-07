@@ -1,4 +1,4 @@
-import { capacityStatus, operatingStatus } from './capacity';
+import { capacityStatus, NO_APPROVED_LIMIT_TEXT, operatingStatus } from './capacity';
 import { money, timeLabel, type LiveOccupancy, type Site } from './iliguide';
 
 /**
@@ -179,12 +179,14 @@ export function buildDestinationShowcase(
       : 'open';
 
   let occupancyValue = 'Live feed ready';
-  let occupancyDetail = site.daily_capacity != null
-    ? `Daily limit: ${site.daily_capacity.toLocaleString()} guests`
-    : 'Tracked by on-duty gatekeepers';
+  let occupancyDetail = 'Tracked by on-duty gatekeepers';
 
   if (occupancy && cap) {
-    if (cap.limit != null && cap.percent != null) {
+    if (cap.basis === 'estimate') {
+      // An estimate is not an approved visitor limit (W16-G1, W16-G2): show the count only.
+      occupancyValue = `${occupancy.current_visitor_count.toLocaleString()} onsite`;
+      occupancyDetail = NO_APPROVED_LIMIT_TEXT;
+    } else if (cap.limit != null && cap.percent != null) {
       occupancyValue = `${occupancy.current_visitor_count.toLocaleString()} / ${cap.limit.toLocaleString()}`;
       occupancyDetail = `${cap.label} (${Math.round(cap.percent)}% full)`;
       if (availabilityTone !== 'closed') {
