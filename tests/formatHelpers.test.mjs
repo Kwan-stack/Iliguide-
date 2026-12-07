@@ -11,6 +11,7 @@ const {
   calculateBookingTotal,
   dateLabel,
   escapeCsvCell,
+  isVisitDatePast,
   isValidOptionalPhone,
   manilaDateTime,
   manilaIsoLocal,
@@ -82,4 +83,15 @@ test('Manila time helpers ignore the browser time zone (UTC+8)', () => {
   assert.equal(manilaIsoLocal(null), '');
   assert.equal(manilaTime('not a date'), '—');
   assert.equal(manilaDateTime(undefined), '—');
+});
+
+test('isVisitDatePast compares the visit date with today in Philippine time', () => {
+  const lateEveningUtc = new Date('2026-12-07T17:00:00Z'); // 8 Dec 01:00 in Manila
+  assert.equal(isVisitDatePast('2026-12-07', lateEveningUtc), true);
+  assert.equal(isVisitDatePast('2026-12-08', lateEveningUtc), false);
+  assert.equal(isVisitDatePast('2026-12-09', lateEveningUtc), false);
+  assert.equal(isVisitDatePast('2026-12-07', new Date('2026-12-07T10:00:00Z')), false);
+  assert.equal(isVisitDatePast('2026-12-07T09:00:00+00:00', lateEveningUtc), true);
+  assert.equal(isVisitDatePast(null), false);
+  assert.equal(isVisitDatePast(''), false);
 });

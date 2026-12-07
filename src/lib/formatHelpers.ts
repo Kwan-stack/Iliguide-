@@ -109,3 +109,10 @@ export function manilaIsoLocal(value: string | null | undefined): string {
   }).formatToParts(parsed).map((part) => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
+
+/** True when a visit date (YYYY-MM-DD) is before today in Philippine time. A proof for such a date can only be rejected, never verified. */
+export function isVisitDatePast(visitDate: string | null | undefined, now: Date = new Date()): boolean {
+  if (!visitDate) return false;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return String(visitDate).slice(0, 10) < today;
+}

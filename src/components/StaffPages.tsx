@@ -19,6 +19,7 @@ import './DutyRoster.css';
 import './CancellationReview.css';
 import type { ManualPaymentSettings } from './VisitorBookingFlow';
 import { capacityStatus, formatCapacityPercent, visitorLimitText } from '../lib/capacity';
+import { isVisitDatePast } from '../lib/formatHelpers';
 import { checkInStatusLabel, reportCsvRows } from '../lib/exportLabels';
 import { useLiveCapacity } from '../lib/useLiveCapacity';
 import { walkInPaymentLabel } from '../lib/walkInPayment';
@@ -688,6 +689,11 @@ function ManualPaymentVerificationPage(props: Props) {
   }, [props.notify, props.user?.id, refresh, refreshKey]);
   const review = async (row: ManualPaymentReview, approve: boolean) => {
     const reason = (reasons[row.id] ?? '').trim();
+    if (approve) {
+      const pastBooking = Array.isArray(row.booking) ? row.booking[0] : row.booking;
+      const pastSlot = Array.isArray(pastBooking?.site_slots) ? pastBooking.site_slots[0] : pastBooking?.site_slots;
+      if (isVisitDatePast(pastSlot?.slot_date)) { props.notify('The visit date has passed. Reject this proof with a reason instead.'); return; }
+    }
     if (!approve && !reason) {
       setReasonErrors((current) => ({ ...current, [row.id]: 'A rejection reason is required. Tell the visitor why the proof was rejected, then press Reject proof again.' }));
       document.getElementById(`reject-reason-${row.id}`)?.focus();
@@ -710,16 +716,17 @@ function ManualPaymentVerificationPage(props: Props) {
   return <section className="dashboard-page section-wrap"><div className="dash-header"><div><h1>Demo payment <em>verification.</em></h1><p>Review fictional transaction references and visitor-submitted proof. No real money is accepted.</p></div><button className="btn btn-outline" onClick={() => setRefreshKey((value) => value + 1)}><RefreshCw size={15}/> Refresh</button></div>
     {loading && <div className="empty-inline" role="status">Loading payment submissions…</div>}
     {!loading && !rows.length && <div className="empty-card"><BadgeCheck size={26}/><h3>No payments awaiting verification</h3><p>New proof submissions appear here.</p></div>}
-    <div className="manual-payment-review-list">{rows.map((row) => { const booking = Array.isArray(row.booking) ? row.booking[0] : row.booking; const site = Array.isArray(booking?.tourism_sites) ? booking.tourism_sites[0] : booking?.tourism_sites; const slot = Array.isArray(booking?.site_slots) ? booking.site_slots[0] : booking?.site_slots; const isImageProof = /\.(jpe?g|png)$/i.test(row.proof_storage_path); const proofExpanded = Boolean(proofPreviews[row.id]); return <article className="manual-payment-review" key={row.id}>
+    <div className="manual-payment-review-list">{rows.map((row) => { const booking = Array.isArray(row.booking) ? row.booking[0] : row.booking; const site = Array.isArray(booking?.tourism_sites) ? booking.tourism_sites[0] : booking?.tourism_sites; const slot = Array.isArray(booking?.site_slots) ? booking.site_slots[0] : booking?.site_slots; const isImageProof = /\.(jpe?g|png)$/i.test(row.proof_storage_path); const proofExpanded = Boolean(proofPreviews[row.id]); const visitDatePassed = isVisitDatePast(slot?.slot_date); return <article className="manual-payment-review" key={row.id}>
       <div><small>{booking?.booking_reference}</small><h2>{booking?.visitor_name} · {site?.name}</h2><p>{booking?.visitor_email || booking?.visitor_phone} · {slot?.slot_date} {slot?.starts_at ? timeLabel(slot.starts_at) : ''}</p></div>
       <dl><div><dt>Mode</dt><dd>DEMO · No funds transferred</dd></div><div><dt>Application</dt><dd>{row.payment_application?.toUpperCase()} · Demo</dd></div><div><dt>Simulated amount</dt><dd>{money(Number(row.amount))}</dd></div><div><dt>Demo transaction reference</dt><dd>{row.transaction_reference}</dd></div><div><dt>Submitted</dt><dd>{manilaDateTime(row.proof_submitted_at)}</dd></div></dl>
       {row.proof_url && <div className="manual-payment-proof-preview">
         <button type="button" className="btn btn-outline" aria-expanded={proofExpanded} onClick={() => setProofPreviews((current) => ({ ...current, [row.id]: !current[row.id] }))}>{proofExpanded ? `Hide ${isImageProof ? 'image' : 'PDF'}` : `View ${isImageProof ? 'image' : 'PDF'}`} {isImageProof ? <ImageIcon size={15}/> : <FileText size={15}/>}</button>
         {proofExpanded && (isImageProof ? <img className="manual-payment-proof-image" src={row.proof_url} alt={`Payment proof for ${booking?.booking_reference}`} loading="lazy" decoding="async"/> : <iframe className="manual-payment-proof-pdf" src={row.proof_url} title={`Payment proof for ${booking?.booking_reference}`}/>)}
       </div>}
+      {visitDatePassed && <p className="form-error" role="status">The visit date ({slot?.slot_date}) has already passed, so this proof can no longer be verified. Reject it with a reason so the visitor is told.</p>}
       <label>Rejection reason <small>(required to reject)</small><textarea id={`reject-reason-${row.id}`} value={reasons[row.id] ?? ''} onChange={(event) => { setReasons((current) => ({ ...current, [row.id]: event.target.value })); if (reasonErrors[row.id]) setReasonErrors((current) => ({ ...current, [row.id]: '' })); }} maxLength={1000} rows={2} aria-required="true" aria-invalid={Boolean(reasonErrors[row.id])} aria-describedby={reasonErrors[row.id] ? `reject-reason-error-${row.id}` : undefined}/></label>
       {reasonErrors[row.id] && <p id={`reject-reason-error-${row.id}`} className="form-error" role="alert">{reasonErrors[row.id]}</p>}
-      <div className="manual-payment-review-actions"><button className="btn btn-outline" disabled={Boolean(busy)} onClick={() => void review(row, false)}>{busy === row.id ? 'Saving…' : 'Reject proof'}</button><button className="btn btn-primary" disabled={Boolean(busy)} onClick={() => void review(row, true)}>{busy === row.id ? 'Saving…' : 'Verify payment'} <Check size={15}/></button></div>
+      <div className="manual-payment-review-actions"><button className="btn btn-outline" disabled={Boolean(busy)} onClick={() => void review(row, false)}>{busy === row.id ? 'Saving…' : 'Reject proof'}</button><button className="btn btn-primary" disabled={Boolean(busy) || visitDatePassed} title={visitDatePassed ? 'The visit date has passed' : undefined} onClick={() => void review(row, true)}>{busy === row.id ? 'Saving…' : 'Verify payment'} <Check size={15}/></button></div>
     </article>; })}</div>
   </section>;
 }
@@ -1883,7 +1890,7 @@ function ReportsPage(props: Props) {
     const { start, end } = range;
     try {
       let metricQuery = props.role === 'gatekeeper'
-        ? db().from('site_visit_daily_metrics').select('site_id,report_date,booking_count,pending_booking_count,confirmed_booking_count,cancelled_booking_count,expected_visitor_count,adult_count,child_count,checked_in_visitor_count')
+        ? db().from('site_visit_daily_metrics').select('site_id,report_date,booking_count,pending_booking_count,confirmed_booking_count,cancelled_booking_count,expired_booking_count,expected_visitor_count,adult_count,child_count,checked_in_visitor_count')
         : db().from('booking_daily_metrics').select('site_id,report_date,booking_count,visitor_count,walk_in_count,online_count');
       metricQuery = metricQuery.gte('report_date', start).lte('report_date', end);
       let paymentQuery = db().from('booking_payment_daily_metrics').select('site_id,report_date,online_pending_count,online_paid_count,onsite_pending_count,onsite_paid_count,failed_or_expired_count')
@@ -1921,10 +1928,10 @@ function ReportsPage(props: Props) {
       {!reportCurrent && <div className="empty-inline">{loading ? 'Loading report…' : 'Report data for this period is unavailable.'}</div>}
       {reportCurrent && !loading && !metrics.length && <div className="empty-inline">No booking records for this reporting period.</div>}
        <div className="table-card"><table><thead><tr>{gatekeeperStats
-         ? <><th>Date</th><th>Reservations</th><th>Expected</th><th>Checked in</th><th>Adults</th><th>Children</th><th>Awaiting</th><th>Confirmed</th><th>Cancelled</th></>
+         ? <><th>Date</th><th>Reservations</th><th>Expected</th><th>Checked in</th><th>Adults</th><th>Children</th><th>Awaiting</th><th>Confirmed</th><th>Cancelled</th><th>Expired</th></>
          : <><th>Date</th><th>Destination</th><th>Visitors</th><th>Online</th><th>Walk-in</th></>}</tr></thead>
          <tbody>{reportCurrent && !loading && metrics.map((row, index) => <tr key={row.site_id + row.report_date + index}>{gatekeeperStats
-           ? <><td>{dateLabel(row.report_date)}</td><td>{row.booking_count}</td><td>{row.expected_visitor_count}</td><td>{row.checked_in_visitor_count}</td><td>{row.adult_count}</td><td>{row.child_count}</td><td>{row.pending_booking_count}</td><td>{row.confirmed_booking_count}</td><td>{row.cancelled_booking_count}</td></>
+           ? <><td>{dateLabel(row.report_date)}</td><td>{row.booking_count}</td><td>{row.expected_visitor_count}</td><td>{row.checked_in_visitor_count}</td><td>{row.adult_count}</td><td>{row.child_count}</td><td>{row.pending_booking_count}</td><td>{row.confirmed_booking_count}</td><td>{row.cancelled_booking_count}</td><td>{Number(row.expired_booking_count ?? 0)}</td></>
            : <><td>{dateLabel(row.report_date)}</td><td>{siteName(row.site_id)}</td><td>{row.visitor_count}</td><td>{row.online_count}</td><td>{row.walk_in_count}</td></>}</tr>)}</tbody></table></div>
     </div></div>
     <p className="report-note"><ShieldCheck size={15}/> Reports are scoped by row level security. A zero count means no matching rows were recorded.</p>
