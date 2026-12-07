@@ -17,3 +17,12 @@
 .auth-page-card .auth-consent,.auth-modal .auth-consent{min-height:44px;padding:6px 0;cursor:pointer}
 .auth-page-card .auth-consent input[type=checkbox],.auth-modal .auth-consent input[type=checkbox]{width:18px;height:18px;flex:none;margin-top:1px}
 
+
+/* Stable password field: one box model for the page and dialog presentations.
+   The eye toggle is pinned inside the box so focusing/clicking the input (or
+   pressing the toggle) can never resize the row or push the field downward. */
+.auth-page-card .password-field,.auth-modal .password-field{position:relative;display:flex;align-items:stretch;box-sizing:border-box;min-height:46px;margin:0;overflow-anchor:none}
+.auth-page-card .password-field input,.auth-modal .password-field input{flex:1 1 auto;box-sizing:border-box;height:44px;min-height:44px;margin:0;padding-top:0;padding-bottom:0;padding-right:52px;line-height:1.2;transform:none;scroll-margin-block:96px}
+.auth-page-card .password-field .password-toggle,.auth-modal .password-field .password-toggle{position:absolute;top:0;right:0;bottom:auto;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;display:grid;place-items:center;transform:none!important}
+.auth-page-card .password-field .password-toggle:hover,.auth-page-card .password-field .password-toggle:focus,.auth-page-card .password-field .password-toggle:active,.auth-modal .password-field .password-toggle:hover,.auth-modal .password-field .password-toggle:focus,.auth-modal .password-field .password-toggle:active{top:0;transform:none!important}
+.auth-page-card,.auth-modal{overflow-anchor:none}
