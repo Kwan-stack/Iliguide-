@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import type { Party } from '../lib/pendingReservation';
 import { bookingContactError } from '../lib/bookingValidation';
 import { completedVisitorCount, pwdVisitorInformationComplete, visitorInformationComplete, type VisitorInformation } from '../lib/visitorInformation';
+import { visitorPrivacyNotice } from '../lib/privacyNotice';
 import { loadLiveOccupancy, money, type LiveOccupancy, type Site, type Slot, type TravelerProfile } from '../lib/iliguide';
 import { VisitorInformationForm } from './VisitorInformationForm';
 import './VisitorBooking.css';
@@ -80,7 +81,7 @@ export function VisitorBookingFlow(props: {
           <span>Children</span><button aria-label="Fewer children" onClick={() => props.setParty((current) => ({ ...current, children: Math.max(0, current.children - 1), pwd: Math.min(current.pwd, current.adults + current.children - 1) }))}>−</button><b>{props.party.children}</b><button aria-label="More children" onClick={() => props.setParty((current) => ({ ...current, children: Math.min(site.max_per_booking - current.adults, current.children + 1) }))}>+</button></div>
         {pwdEnabled && <label>PWD visitors<input type="number" min="0" max={totalVisitors} value={props.party.pwd} onChange={(event) => props.setParty((current) => ({ ...current, pwd: Math.max(0, Math.min(totalVisitors, Number(event.target.value))) }))}/><small>{site.pwd_discount_percent}% discount per PWD visitor. ID photos are reviewed by authorized destination staff.</small></label>}
       </section>}
-      {props.step === 1 && <section className="visitor-flow-card"><h2><UserRound size={20}/> Visitor information</h2><VisitorInformationForm siteSlug={site.slug} adults={props.party.adults} children={props.party.children} visitors={props.visitors} pwdEnabled={pwdEnabled} pwdCount={pwdEnabled ? props.party.pwd : 0} onChange={updateVisitor}
+      {props.step === 1 && <section className="visitor-flow-card"><h2><UserRound size={20}/> Visitor information</h2><aside className="visitor-privacy-notice"><b>Privacy notice</b><p><b>Collected:</b> {visitorPrivacyNotice.collected}</p><p><b>Use:</b> {visitorPrivacyNotice.use}</p><p><b>Payment and local data:</b> {visitorPrivacyNotice.payment} {visitorPrivacyNotice.local}</p></aside><VisitorInformationForm siteSlug={site.slug} adults={props.party.adults} children={props.party.children} visitors={props.visitors} pwdEnabled={pwdEnabled} pwdCount={pwdEnabled ? props.party.pwd : 0} onChange={updateVisitor}
         onPwdChange={(index, isPwd) => { props.setVisitors((current) => current.map((person, personIndex) => personIndex === index ? { ...person, isPwd, disabilityCategory: isPwd ? person.disabilityCategory : '', pwdIdPhoto: isPwd ? person.pwdIdPhoto : null, pwdIdPreview: isPwd ? person.pwdIdPreview : '' } : person)); props.setParty((current) => ({ ...current, pwd: Math.max(0, current.pwd + (isPwd ? 1 : -1)) })); }}
         onCategoryChange={(index, disabilityCategory) => props.setVisitors((current) => current.map((person, personIndex) => personIndex === index ? { ...person, disabilityCategory } : person))}
         onPhotoChange={(index, pwdIdPhoto, pwdIdPreview) => props.setVisitors((current) => current.map((person, personIndex) => personIndex === index ? { ...person, pwdIdPhoto, pwdIdPreview } : person))}

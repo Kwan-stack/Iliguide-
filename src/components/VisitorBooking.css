@@ -13,3 +13,4 @@
 .visitor-app-choice input[type=radio]{width:18px;height:18px;flex:none}
 @media(max-width:760px){.visitor-flow-counters{grid-template-columns:minmax(0,1fr) 44px 32px 44px;gap:8px;padding:12px}}
 
+.visitor-privacy-notice{margin:0;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--deep);border-radius:8px;background:#f4f8f8;color:var(--muted);font-size:11px;line-height:1.55}.visitor-privacy-notice>b{display:block;margin-bottom:4px;color:var(--ink);font-size:12px}.visitor-privacy-notice p{margin:0}.visitor-privacy-notice p+p{margin-top:5px}

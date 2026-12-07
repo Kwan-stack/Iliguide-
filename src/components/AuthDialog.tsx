@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { completePasswordReset } from '../lib/changePassword';
+import { visitorPrivacyNotice } from '../lib/privacyNotice';
 import { passwordRecoveryPath, STAFF_LOGIN_PATH, VISITOR_LOGIN_PATH } from '../lib/appRoutes';
 import { buildAuthRedirectUrl } from '../lib/authRedirect';
 import './AuthPages.css';
@@ -161,7 +162,7 @@ export function AuthDialog({ mode, onClose, onSuccess = onClose, onMode, initial
               full_name: [firstName.trim(), lastName.trim()].filter(Boolean).join(' '),
               phone: phone.trim() || null,
               terms_accepted_at: new Date().toISOString(),
-              terms_version: '2026-11-17',
+              terms_version: '2026-12-07',
             },
           },
         });
@@ -242,7 +243,7 @@ export function AuthDialog({ mode, onClose, onSuccess = onClose, onMode, initial
         {mode === 'signup' && !awaitingConfirmation && <>
           <label><span>Password <span className="required-mark" aria-hidden="true">*</span></span><span className="password-field"><input required type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters"/><button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>
           <label><span>Confirm password <span className="required-mark" aria-hidden="true">*</span></span><span className="password-field"><input required type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}/><button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></span></label>
-          <div className="auth-policy-copy"><b>Reservation terms</b><p>Reservations record your selected destination and time. The fee shown is based on the destination’s published rates; no online payment is collected. Present the QR ticket at the destination for validation. Admission follows the destination’s current rules.</p><b>Privacy notice</b><p>Account details, reservation history, and notifications are stored to provide this service. Profile photos are optional. Pending selections and saved destinations stay in this browser. No payment details are collected.</p></div>
+          <div className="auth-policy-copy"><b>Reservation terms</b><p>Reservations record your selected destination and time. The fee shown is based on the destination’s published rates; no online payment is collected. Present the QR ticket at the destination for validation. Admission follows the destination’s current rules.</p><b>Privacy notice</b><p><b>Collected:</b> {visitorPrivacyNotice.collected}</p><p><b>Use:</b> {visitorPrivacyNotice.use}</p><p><b>Payment and local data:</b> {visitorPrivacyNotice.payment} {visitorPrivacyNotice.local}</p></div>
           <label className="auth-consent"><input required type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)}/><span>I agree to the reservation terms and have read the privacy notice. <span className="required-mark" aria-hidden="true">*</span></span></label>
         </>}
         {mode === 'reset' && <>
