@@ -12,6 +12,9 @@ const {
   dateLabel,
   escapeCsvCell,
   isValidOptionalPhone,
+  manilaDateTime,
+  manilaIsoLocal,
+  manilaTime,
   money,
   monthDateRange,
   timeLabel,
@@ -69,4 +72,14 @@ test('isValidOptionalPhone requires 7 to 15 digits when non-empty', () => {
   assert.equal(isValidOptionalPhone('-------'), false);
   assert.equal(isValidOptionalPhone('123456'), false);
   assert.equal(isValidOptionalPhone('1234567890123456'), false);
+});
+
+test('Manila time helpers ignore the browser time zone (UTC+8)', () => {
+  const stamp = '2026-12-07T23:30:00Z'; // 07:30 on 8 Dec in Manila
+  assert.equal(manilaIsoLocal(stamp), '2026-12-08 07:30');
+  assert.match(manilaTime(stamp), /7:30/);
+  assert.match(manilaDateTime(stamp), /8 Dec 2026|Dec 8, 2026/);
+  assert.equal(manilaIsoLocal(null), '');
+  assert.equal(manilaTime('not a date'), '—');
+  assert.equal(manilaDateTime(undefined), '—');
 });
