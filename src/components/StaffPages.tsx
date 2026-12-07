@@ -18,7 +18,7 @@ import type { GatekeeperPage } from '../lib/gatekeeperRoutes';
 import './DutyRoster.css';
 import './CancellationReview.css';
 import type { ManualPaymentSettings } from './VisitorBookingFlow';
-import { capacityStatus, formatCapacityPercent } from '../lib/capacity';
+import { capacityStatus, formatCapacityPercent, visitorLimitText } from '../lib/capacity';
 import { checkInStatusLabel, reportCsvRows } from '../lib/exportLabels';
 import { useLiveCapacity } from '../lib/useLiveCapacity';
 import { walkInPaymentLabel } from '../lib/walkInPayment';
@@ -2512,6 +2512,8 @@ function WalkInPage(props: Props) {
   const [ticketError, setTicketError] = useState('');
   const [reference, setReference] = useState('');
   const site = props.sites.find((item) => item.id === props.siteId);
+  const walkInCapacityFeed = useLiveCapacity(site ? [site.id] : []);
+  const walkInLimitText = visitorLimitText(capacityStatus(site && walkInCapacityFeed.state === 'ready' ? walkInCapacityFeed.rows[site.id] ?? null : null));
   const [slotsLoading, finishSlotsLoading] = useSilentLoad(`${props.user?.id ?? 'staff'}:${props.siteId}`);
   const total = site
     ? calculateBookingTotal(site.adult_fee, site.child_fee, site.pwd_discount_percent, form.adults, form.children, form.pwd)
@@ -2604,7 +2606,7 @@ function WalkInPage(props: Props) {
     {!site && <div className="empty-card"><ShieldCheck size={30}/><h3>No site assignment</h3><p>Ask the Tourism Office to assign your gatekeeper account.</p></div>}
     {site && <div className="walkin-layout"><form className="form-card" onSubmit={(event) => void submit(event)}><div className="card-heading"><span><small>TODAY · ASIA/MANILA</small><h3>Visitor details</h3></span><Users size={18}/></div>
       <label>Visit slot<select value={slotId} onChange={(event) => setSlotId(event.target.value)} required><option value="">Choose a current slot</option>{slotOptions.map((slot) => <option value={slot.slot_id} key={slot.slot_id}>{timeLabel(slot.starts_at)} – {timeLabel(slot.ends_at)}</option>)}</select></label>
-      <p className="field-hint">Daily limit: {site.daily_capacity ?? 'not set'} visitors total, shared across all times.</p>
+      <p className="field-hint">Visitor limit: {walkInLimitText}. Booking spaces per time are shown in the slot list.</p>
       {slotsLoading ? <p className="field-hint" role="status">Checking today’s visit slots…</p> : !slotOptions.length && <p className="field-hint" role="status">No visit slot is open for today. This usually means the destination is closed today, today’s hours have ended, or no slots were generated. Ask the site administrator to check Schedule (operating hours and slots), then reload this page.</p>}
       <label>Booking contact name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={120}/></label>
       <div className="form-two"><label>Email<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} maxLength={254}/></label><label>Phone<input type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={40}/></label></div>

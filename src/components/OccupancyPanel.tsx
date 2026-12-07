@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, RefreshCw } from 'lucide-react';
-import { capacityStatus, isScheduledOpen, operatingStatus, scheduledCapacityStatus } from '../lib/capacity';
+import { bookingSpacesText, capacityStatus, isScheduledOpen, operatingStatus, scheduledCapacityStatus, visitorLimitText } from '../lib/capacity';
 import { loadSiteCapacityForDate, loadSlots, type Site } from '../lib/iliguide';
 import { useCapacityForDate } from '../lib/useCapacityForDate';
 import { useCapacityRecommendations } from '../lib/useCapacityRecommendations';
@@ -119,10 +119,10 @@ export default function OccupancyPanel({ site, sites, onOpen, onBook, onBookingA
       {percent != null && limit != null && projected != null && <>
         <div className="occupancy-progress-heading"><b>Projected capacity utilization</b><b>{Math.round(percent)}%</b></div>
         <div className="occupancy-progress" role="progressbar" aria-label="Projected capacity utilization" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(percent))}><i style={{ width: `${Math.min(100, percent)}%` }}/></div>
-        <div className="occupancy-capacity-foot"><span>{remaining?.toLocaleString()} spaces remaining{crowd.basis === 'estimate' ? ' · estimate' : ''}</span><span>{limit.toLocaleString()} total capacity</span></div>
+        <div className="occupancy-capacity-foot">{crowd.basis === 'approved' && <span>{remaining?.toLocaleString()} spaces remaining</span>}<span>{visitorLimitText(crowd)}</span></div>
       </>}
       <div className="occupancy-booking-facts">
-        <span><b>{snapshot?.remaining_bookable_capacity.toLocaleString() ?? '—'}</b> booking spaces for {visitDate}</span>
+        <span><b>{bookingSpacesText(snapshot?.remaining_bookable_capacity, ` for ${visitDate}`)}</b></span>
         <span><b>{snapshot?.arrivals_today.toLocaleString() ?? occupancy?.arrivals_today ?? '—'}</b> arrivals today</span>
         <span><b>{snapshot?.departures_today.toLocaleString() ?? occupancy?.departures_today ?? '—'}</b> departures today</span>
       </div>
