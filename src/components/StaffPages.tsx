@@ -163,18 +163,7 @@ function GatekeeperDutyGate(props: Props & { content: ReactNode }) {
   }, [site?.id]);
   const dutyLabel = state === 'ready' ? 'On Duty' : state === 'scheduled' ? 'Scheduled Today' : 'Duty completed';
   const context = duty && <section className="duty-context"><ShieldCheck size={17}/><span><b>{site?.name}</b><small>{props.user?.email}</small> · {duty.duty_role === 'primary' ? 'Primary Gatekeeper' : 'Support Gatekeeper'} · {new Intl.DateTimeFormat('en-PH', { timeZone: site?.timezone || 'Asia/Manila', dateStyle: 'medium' }).format(new Date(duty.duty_date + 'T00:00:00+08:00'))} · {timestampTimeLabel(duty.shift_start_at, site?.timezone)}–{timestampTimeLabel(duty.shift_end_at, site?.timezone)}</span><b className={'duty-on-status' + (state === 'ready' ? '' : ' duty-scheduled-status')}>{dutyLabel}</b></section>;
-  return <>
-    {state === 'loading' && <section className="dashboard-page section-wrap"><div className="empty-card"><ShieldCheck size={30}/><h3>Checking gatekeeper duty</h3><p>Loading the active duty roster for this destination.</p></div></section>}
-    {state === 'unavailable' && <section className="dashboard-page section-wrap"><div className="empty-card"><ShieldCheck size={30}/><h3>Duty roster setup is unavailable</h3><p>Apply the latest database migration, then create an active duty roster entry.</p></div></section>}
-    {state === 'locked' && <>{props.page === 'Duty details' ? props.content : <section className="dashboard-page"><div className="empty-card"><ShieldCheck size={30}/><h3>Gatekeeper duty required</h3><p>Your account is active, but you are not assigned as gatekeeper for this destination and shift. Contact your supervisor.</p><button className="btn btn-outline" onClick={() => props.go('Duty details')}>View assigned duty</button></div></section>}</>}
-    {state === 'ready' && <>{context}{props.content}</>}
-    {state === 'scheduled' && <>{context}{props.page === 'Duty details' ? props.content : <DutyAccessNotice title="Scheduled Today" text="Operational access starts at the assigned opening time. Duty assignment does not record physical presence." onView={() => props.go('Duty details')}/>}</>}
-    {state === 'completed' && <>{context}{props.page === 'Duty details' ? props.content : <DutyAccessNotice title="Duty window ended" text="This scheduled shift has ended. Attendance is recorded only through the check-in process." onView={() => props.go('Duty details')}/>}</>}
-  </>;
-}
-
-function DutyAccessNotice({ title, text, onView }: { title: string; text: string; onView: () => void }) {
-  return <section className="dashboard-page"><div className="empty-card"><ShieldCheck size={30}/><h3>{title}</h3><p>{text}</p><button className="btn btn-outline" onClick={onView}>View assigned duty</button></div></section>;
+  return <>{context}{props.content}</>;
 }
 
 function assignedGatekeeperSite(props: Props) {
