@@ -113,7 +113,6 @@ export default function App() {
   const [paymentApplication, setPaymentApplication] = useState<'gcash' | 'maya'>('gcash');
   const [visitorInformation, setVisitorInformation] = useState<VisitorInformation[]>(() => emptyVisitorInformation(1));
   const [visitor, setVisitor] = useState({ name: '', email: '', phone: '' });
-  const [selectedTravelerId, setSelectedTravelerId] = useState('');
   const [search, setSearch] = useState('');
   const [destinationQuery, setDestinationQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -653,7 +652,12 @@ export default function App() {
       notify('Check the visitor count for this destination.'); return;
     }
     if (!accountReady) { notify('Checking your account details. Try again in a moment.'); return; }
-    const contactError = bookingContactError(visitor.name, visitor.email, visitor.phone);
+    const bookingContact = {
+      name: visitor.name.trim() || visitorInformation[0]?.fullName.trim() || profile?.full_name?.trim() || '',
+      email: visitor.email.trim() || user.email?.trim() || '',
+      phone: visitor.phone.trim() || profile?.phone?.trim() || '',
+    };
+    const contactError = bookingContactError(bookingContact.name, bookingContact.email, bookingContact.phone);
     if (contactError) { notify(contactError); return; }
     reserveLockRef.current = true;
     setBusy(true);
@@ -663,12 +667,12 @@ export default function App() {
     try {
       const hold: CreatedHold = await withNetworkTimeout(createHold({
         slotId: selectedSlot,
-        name: visitor.name.trim(),
+        name: bookingContact.name,
         adults: party.adults,
         children: party.children,
         pwdCount,
-        email: visitor.email.trim(),
-        phone: visitor.phone.trim(),
+        email: bookingContact.email,
+        phone: bookingContact.phone,
         visitors: visitorInformationPayload(visitorInformation, activeSite.slug),
       }), 18000, 'Creating your reservation hold');
       createdHold = hold;
@@ -708,7 +712,7 @@ export default function App() {
         return;
       }
       setVisitorInformation(emptyVisitorInformation(party.adults + party.children));
-      if (visitor.email.trim() && hold.total_amount <= 0) void invokeFunction('send-booking-email', {
+      if (bookingContact.email && hold.total_amount <= 0) void invokeFunction('send-booking-email', {
         booking_reference: hold.booking_reference, event: 'confirmed',
       }).catch(() => notify('Reservation confirmed, but the confirmation email could not be sent.'));
       const { data, error: lookupError } = await db().rpc('lookup_booking', {
@@ -944,8 +948,8 @@ export default function App() {
       {page === 'Booking' && !activeSite && <section className="content-page section-wrap"><div className="empty-card" role="status"><h3>{sitesLoaded ? 'Destination unavailable' : 'Loading destination details'}</h3><p>Booking requires an active published destination.</p></div></section>}
       {page === 'Booking' && activeSite && role === 'visitor' && profile?.account_status === 'active' && activeSite.fee_information_confirmed && <Suspense fallback={<PageSkeleton label="Loading booking steps" />}><VisitorBookingFlow
         site={activeSite} step={bookingStep} setStep={setBookingStep} date={date} setDate={setDate} slots={availableSlots} slotsLoading={slotsLoading} selectedSlot={selectedSlot} setSelectedSlot={setSelectedSlotId}
-        party={party} setParty={setParty} visitors={visitorInformation} setVisitors={setVisitorInformation} contact={visitor} setContact={setVisitor}
-        travelers={travelers} selectedTravelerId={selectedTravelerId} setSelectedTravelerId={setSelectedTravelerId} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
+        party={party} setParty={setParty} visitors={visitorInformation} setVisitors={setVisitorInformation}
+        paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod}
         paymentApplication={paymentApplication} setPaymentApplication={setPaymentApplication} paymentSettings={paymentSettings} amount={bookingTotal} busy={busy}
         onSubmit={() => void reserve()} onBackToDestination={() => go('Destination')} notify={notify} today={todayPh()}/></Suspense>}
       {page === 'Booking' && activeSite && (!user || profile?.account_status !== 'active' || profile.role !== 'visitor') && <section className="content-page section-wrap"><div className="empty-card"><h3>Visitor account required</h3><p>Sign in to reserve this destination.</p><button className="btn btn-primary" onClick={() => navigate(visitorLoginUrl(`/destinations/${activeSite.slug}/book`))}>Sign in <ArrowRight size={15}/></button></div></section>}
