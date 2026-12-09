@@ -1,5 +1,5 @@
-.office-app-shell{min-height:100vh;overflow-x:hidden;background:#f5f8fa;color:var(--ink,#1b2935)}
-.office-app-topbar{height:76px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 max(4vw,24px) 0 10px;border-bottom:1px solid #e5ecef;background:#fff;position:sticky;top:0;z-index:30}
+.office-app-shell{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#f5f8fa;color:var(--ink,#1b2935)}
+.office-app-topbar{height:76px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 max(4vw,24px) 0 10px;border-bottom:1px solid #e5ecef;background:#fff;position:sticky;top:0;z-index:30}
 .office-app-menu{display:none}
 @media(max-width:920px){.office-app-menu{display:grid;flex:none;width:44px;height:44px;place-items:center;padding:0;border:1px solid var(--line,#dce5ea);border-radius:10px;background:#f3f8f8;color:var(--deep,#006f93)}.office-app-menu:focus-visible{outline:2px solid var(--blue,#007da4);outline-offset:2px}}
 .office-app-brand{display:flex;align-items:center;min-width:0;color:var(--ink,#1b2935)}
@@ -33,8 +33,8 @@
 .office-app-signout{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 11px;border:1px solid var(--line,#dce5ea);border-radius:8px;background:#fff;color:#536875;font-size:11px;font-weight:700}
 .office-app-signout:hover{border-color:#a9c5ca;background:#f5faf9;color:var(--deep,#006f93)}
 .office-app-signout:focus-visible,.office-app-error button:focus-visible{outline:2px solid var(--blue,#007da4);outline-offset:2px}
-.office-app-main{min-height:calc(100vh - 76px)}
-.office-app-error{display:flex;align-items:center;gap:9px;padding:11px max(calc((100% - 1240px)/2),24px);border-bottom:1px solid #f0e1be;background:#fff8e9;color:#785d20;font-size:11px}
+.office-app-main{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden}
+.office-app-error{display:flex;flex:none;align-items:center;gap:9px;padding:11px max(calc((100% - 1240px)/2),24px);border-bottom:1px solid #f0e1be;background:#fff8e9;color:#785d20;font-size:11px}
 .office-app-error svg{flex:none}.office-app-error button{margin-left:auto;border:0;background:transparent;color:inherit;font-weight:750}
 .office-app-loading,.office-app-account-error{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;background:radial-gradient(ellipse at 50% 0,#e2f2ef 0,transparent 58%),#f4f8f8;text-align:center}
 .office-app-loading p,.office-app-account-error p{max-width:440px;margin:0;color:var(--muted,#6b7c89);font-size:13px;line-height:1.65}
@@ -42,7 +42,7 @@
 .office-app-spinner{width:28px;height:28px;border:3px solid #d3e5e3;border-top-color:var(--deep,#006f93);border-radius:50%;animation:office-spin .8s linear infinite}
 @keyframes office-spin{to{transform:rotate(1turn)}}
 .office-app-account-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:5px}
-@media(max-width:760px){.office-app-topbar{height:66px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;padding:0 12px}.office-app-brand{min-width:0}.office-app-brand-lockup img{width:112px;height:42px}.office-app-actions{min-width:0;gap:6px}.office-app-main{min-height:calc(100vh - 66px)}.office-app-role{padding:7px 9px;font-size:10px}.office-app-signout{min-height:36px;padding:0 9px;font-size:10px;white-space:nowrap}.office-app-error{align-items:flex-start;padding:10px 16px;font-size:10px}.office-notifications-panel{top:60px;right:10px;width:min(370px,calc(100vw - 20px))}}
+@media(max-width:760px){.office-app-topbar{height:66px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;padding:0 12px}.office-app-brand{min-width:0}.office-app-brand-lockup img{width:112px;height:42px}.office-app-actions{min-width:0;gap:6px}.office-app-role{padding:7px 9px;font-size:10px}.office-app-signout{min-height:36px;padding:0 9px;font-size:10px;white-space:nowrap}.office-app-error{align-items:flex-start;padding:10px 16px;font-size:10px}.office-notifications-panel{top:60px;right:10px;width:min(370px,calc(100vw - 20px))}}
 @media(max-width:420px){.office-app-role{width:36px;height:36px;justify-content:center;gap:0;padding:0;font-size:0}.office-app-role svg{flex:none}.office-app-brand-lockup img{width:104px;height:42px}.office-app-mark{width:34px;height:34px}}
 @media(max-width:360px){.office-app-topbar{gap:6px;padding-inline:8px}.office-app-brand-lockup img{width:88px}.office-app-actions{gap:5px}.office-app-signout{width:36px;min-height:36px;gap:0;padding:0;font-size:0}.office-app-signout svg{flex:none}}
 @media(prefers-reduced-motion:reduce){.office-app-spinner{animation:none}}
