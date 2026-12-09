@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { RealtimeChannel, User } from '@supabase/supabase-js';
-import { ArrowRight, BadgeCheck, CalendarDays, Clock3, Compass, MapPinned, Megaphone, MessageSquareText, RefreshCw, Ticket as TicketIcon, Users } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CalendarDays, Compass, MapPinned, Megaphone, MessageSquareText, RefreshCw, Ticket as TicketIcon, Users } from 'lucide-react';
 import { canIssueVisitorTicket, upcomingBookings } from '../lib/visitorPlanning';
-import { db, dateLabel, loadOwnBookings, timeLabel, type Booking, type Site } from '../lib/iliguide';
+import { db, dateLabel, loadOwnBookings, type Booking, type Site } from '../lib/iliguide';
 import { bookingStatusLabel, isFreeRegistration, paymentStatusLabel } from '../lib/paymentStatus';
 import './VisitorPlanningHub.css';
 import './VisitorAnnouncements.css';
@@ -132,7 +132,6 @@ export function VisitorPlanningHub({ sites, user, visitorActive, configured, tic
               {nextVisitSite?.images[0] ? <img src={nextVisitSite.images[0].public_url} alt={nextVisitSite.images[0].alt_text || nextVisit.site_name} loading="lazy" decoding="async"/> : <span className="visitor-upcoming-placeholder" aria-hidden="true"><Compass size={24}/></span>}
               <div className="visitor-upcoming-details"><span className="visitor-booking-reference">{nextVisit.booking_reference}</span><h4>{nextVisit.site_name}</h4>
                 <span><CalendarDays size={15}/>{dateLabel(nextVisit.slot_date)}</span>
-                {nextVisit.starts_at && nextVisit.ends_at && <span><Clock3 size={15}/>{timeLabel(nextVisit.starts_at)}–{timeLabel(nextVisit.ends_at)}</span>}
                 <span><Users size={15}/>{nextVisit.visitor_count} visitor{nextVisit.visitor_count === 1 ? '' : 's'}</span>
                 <span className="visitor-registration-status"><BadgeCheck size={15}/>{isFreeRegistration(nextVisit.payment_status, nextVisit.total_amount) ? 'Free reservation' : paymentStatusLabel(nextVisit.payment_status, nextVisit.total_amount)}</span>
               </div>
