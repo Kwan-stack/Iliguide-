@@ -4,7 +4,6 @@ import { Activity, AlertTriangle, ArrowDownToLine, ArrowLeft, ArrowRight, BadgeC
 import type { User } from '@supabase/supabase-js';
 import { adminBulkCancelSiteBookings, calculateBookingTotal, db, dateLabel, exportCsv, invokeFunction, loadMyActiveGatekeeperDuty, loadSlots, manilaDateTime, manilaIsoLocal, manilaTime, money, monthDateRange, pendingManualPaymentQuery, timeLabel, timestampTimeLabel, type GatekeeperDuty, type Profile, type Site, type Slot, type StaffAssignment } from '../lib/iliguide';
 import { emptyVisitorInformation, requiredVisitorFields, resizeVisitorInformation, visitorInformationComplete, visitorInformationPayload } from '../lib/visitorInformation';
-import { bookingContactError } from '../lib/bookingValidation';
 import { applyOperatingHoursTemplate } from '../lib/operatingHours';
 import { paymentStatusLabel } from '../lib/paymentStatus';
 import { useSilentLoad } from '../lib/useSilentLoad';
@@ -2513,7 +2512,7 @@ function WalkInPage(props: Props) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [slotId, setSlotId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'' | 'cash' | 'gcash' | 'maya'>('');
-  const [form, setForm] = useState({ name: '', email: '', phone: '', adults: 1, children: 0, pwd: 0 });
+  const [form, setForm] = useState({ name: '', adults: 1, children: 0, pwd: 0 });
   const [visitorRecords, setVisitorRecords] = useState(() => emptyVisitorInformation(1));
   const [ticketToken, setTicketToken] = useState('');
   const [ticketError, setTicketError] = useState('');
@@ -2526,7 +2525,7 @@ function WalkInPage(props: Props) {
     ? calculateBookingTotal(site.adult_fee, site.child_fee, site.pwd_discount_percent, form.adults, form.children, form.pwd)
     : 0;
   const maxWalkInVisitors = site?.max_per_booking ?? 20;
-  const walkInReady = Boolean(site && !props.busy && !slotsLoading && slots.some((slot) => slot.slot_id === slotId) && paymentMethod && !bookingContactError(form.name, form.email, form.phone) && visitorInformationComplete(visitorRecords, site.slug));
+  const walkInReady = Boolean(site && !props.busy && !slotsLoading && slots.some((slot) => slot.slot_id === slotId) && paymentMethod && form.name.trim() && visitorInformationComplete(visitorRecords, site.slug));
   useEffect(() => {
     setVisitorRecords((current) => resizeVisitorInformation(current, form.adults + form.children));
   }, [form.adults, form.children]);
@@ -2549,8 +2548,7 @@ function WalkInPage(props: Props) {
     if (!site || !slotId) { props.notify('Choose a current slot.'); return; }
     if (!paymentMethod) { props.notify('Select how the visitor paid.'); return; }
     if (!visitorInformationComplete(visitorRecords, site.slug)) { props.notify('Complete visitor information for everyone in the walk-in group.'); return; }
-    const contactError = bookingContactError(form.name, form.email, form.phone);
-    if (contactError) { props.notify(contactError); return; }
+    if (!form.name.trim() || form.name.trim().length > 120) { props.notify('Enter a valid booking contact name.'); return; }
     submitLockRef.current = true;
     props.setBusy(true);
     try {
@@ -2562,8 +2560,8 @@ function WalkInPage(props: Props) {
           p_adult_count: form.adults,
           p_child_count: form.children,
           p_pwd_count: form.pwd,
-          p_email: form.email.trim() || null,
-          p_phone: form.phone.trim() || null,
+          p_email: null,
+          p_phone: null,
           p_visitors: visitorInformationPayload(visitorRecords, site.slug),
           p_payment_method: paymentMethod,
         }),
@@ -2575,16 +2573,11 @@ function WalkInPage(props: Props) {
       setReference(row.booking_reference);
       setTicketToken('');
       setTicketError('');
-      setForm({ name: '', email: '', phone: '', adults: 1, children: 0, pwd: 0 });
+      setForm({ name: '', adults: 1, children: 0, pwd: 0 });
       setVisitorRecords(emptyVisitorInformation(1));
       setSlotId('');
       setPaymentMethod('');
       props.notify('Walk-in and payment recorded.');
-      if (form.email.trim()) void invokeFunction('send-booking-email', {
-        booking_reference: row.booking_reference,
-        guest_access_token: row.guest_access_token || null,
-        event: 'confirmed',
-      }).catch(() => props.notify('Walk-in recorded, but the confirmation email could not be sent.'));
       try {
         const result = await withNetworkTimeout(
           invokeFunction<{ token: string }>('ticket', {
@@ -2616,7 +2609,6 @@ function WalkInPage(props: Props) {
       <p className="field-hint">Visitor limit: {walkInLimitText}. Booking spaces per time are shown in the slot list.</p>
       {slotsLoading ? <p className="field-hint" role="status">Checking today’s visit slots…</p> : !slotOptions.length && <p className="field-hint" role="status">No visit slot is open for today. This usually means the destination is closed today, today’s hours have ended, or no slots were generated. Ask the site administrator to check Schedule (operating hours and slots), then reload this page.</p>}
       <label>Booking contact name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={120}/></label>
-      <div className="form-two"><label>Email<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} maxLength={254}/></label><label>Phone<input type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} maxLength={40}/></label></div>
       <div className="form-two"><label>Adults<input type="number" min="1" max={maxWalkInVisitors} value={form.adults} onChange={(event) => { const parsed = Number.parseInt(event.target.value, 10); const adults = Math.max(1, Math.min(maxWalkInVisitors, Number.isNaN(parsed) ? 1 : parsed)); const children = Math.min(form.children, maxWalkInVisitors - adults); setForm({ ...form, adults, children, pwd: Math.min(form.pwd, adults + children) }); }} required/></label><label>Children<input type="number" min="0" max={maxWalkInVisitors - form.adults} value={form.children} onChange={(event) => { const parsed = Number.parseInt(event.target.value, 10); const children = Math.max(0, Math.min(maxWalkInVisitors - form.adults, Number.isNaN(parsed) ? 0 : parsed)); setForm({ ...form, children, pwd: Math.min(form.pwd, form.adults + children) }); }} required/></label></div>
       {site && <VisitorInformationForm siteSlug={site.slug} adults={form.adults} children={form.children} visitors={visitorRecords}
         onChange={(index, field, value) => setVisitorRecords((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, [field]: value } : item))}/>}
